@@ -62,6 +62,10 @@ class RoomCopyProtection(private val client: MatrixClient) {
 @Composable
 fun rememberRoomCopyAllowed(protection: RoomCopyProtection, room: BaseRoom): Boolean {
     val info by room.roomInfoFlow.collectAsState()
+    // Public rooms and rooms with ordinary posting permissions cannot be protected.
+    // Incomplete room state still takes the fail-closed path below.
+    if (info.isPublic == true || info.roomPowerLevels?.values?.eventsDefault?.let { it <= 0L } == true) return true
+
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val states by protection.allowed.collectAsState()
     var checked by remember(room.roomId, info.isPublic, info.roomPowerLevels, lifecycle) { mutableStateOf(false) }

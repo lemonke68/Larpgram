@@ -82,6 +82,7 @@ import io.element.android.features.messages.impl.actionlist.ActionListEvent
 import io.element.android.features.messages.impl.actionlist.ActionListState
 import io.element.android.features.messages.impl.actionlist.ActionListView
 import io.element.android.features.messages.impl.actionlist.LocalMessageActionsAnchor
+import io.element.android.features.messages.impl.actionlist.LocalMessageActionsCapture
 import io.element.android.features.messages.impl.actionlist.MessageActionsAnchor
 import io.element.android.features.messages.impl.actionlist.MessageActionsOverlay
 import io.element.android.features.messages.impl.actionlist.model.TimelineItemAction
@@ -304,6 +305,8 @@ fun TgMessagesView(
 
     CompositionLocalProvider(
         LocalMessageActionsAnchor provides messageActionsAnchor,
+        LocalMessageActionsCapture provides (state.actionListState.target as? ActionListState.Target.Success)
+            ?.event?.id?.value?.takeIf { messageActionsAnchor.bubbleBounds != null },
         LocalChatGlassState provides chatGlassState,
         LocalChatBottomOverlayHeight provides if (floatingComposer) composerOverlayHeight else 0.dp,
         LocalChatTopOverlayHeight provides if (isThreadTimeline) 0.dp else headerOverlayHeight,

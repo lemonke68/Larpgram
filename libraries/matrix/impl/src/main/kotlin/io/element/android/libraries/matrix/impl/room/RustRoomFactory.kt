@@ -107,8 +107,10 @@ class RustRoomFactory(
                 return@withContext null
             }
 
+            android.util.Log.i("LarpReopen", "factory-start")
             val sdkRoom = awaitRoomInRoomList(roomId) ?: return@withLock null
             val roomInfo = sdkRoom.roomInfo()
+            android.util.Log.i("LarpReopen", "room-info-ready")
 
             val parentTransaction = analyticsService.getLongRunningTransaction(AnalyticsLongRunningTransaction.OpenRoom)
 
@@ -146,6 +148,7 @@ class RustRoomFactory(
                         )
                     }
 
+                    android.util.Log.i("LarpReopen", "sdk-timeline-ready")
                     GetRoomResult.Joined(
                         JoinedRustRoom(
                             baseRoom = getBaseRoom(sdkRoom, roomInfo),

@@ -117,9 +117,9 @@ class DefaultFtueServiceTest {
             analyticsService = analyticsService,
             permissionStateProvider = permissionStateProvider,
             lockScreenService = lockScreenService,
-            recoveryKeyAutoProvisioner = FakeRecoveryKeyAutoProvisioner {
+            recoveryKeyAutoProvisioner = FakeRecoveryKeyAutoProvisioner(ensureProvisionedLambda = {
                 sessionVerificationService.emitVerifiedStatus(SessionVerifiedStatus.Verified)
-            },
+            }),
         )
         analyticsService.setDidAskUserConsent()
         lockScreenService.setIsPinSetup(true)
@@ -143,12 +143,12 @@ class DefaultFtueServiceTest {
             analyticsService = analyticsService,
             permissionStateProvider = FakePermissionStateProvider(permissionGranted = true),
             lockScreenService = lockScreenService,
-            recoveryKeyAutoProvisioner = FakeRecoveryKeyAutoProvisioner {
+            recoveryKeyAutoProvisioner = FakeRecoveryKeyAutoProvisioner(ensureProvisionedLambda = {
                 // Статус меняется раньше, чем разблокировка вернётся — пересчёт шагов успевает
                 // пройти в промежутке.
                 sessionVerificationService.emitVerifiedStatus(SessionVerifiedStatus.Verified)
                 delay(1.seconds)
-            },
+            }),
         )
         analyticsService.setDidAskUserConsent()
         lockScreenService.setIsPinSetup(true)

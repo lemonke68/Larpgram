@@ -16,3 +16,8 @@ HSPLio/element/android/features/messages/impl/TgMessagesViewKt;->**(**)**
 HSPLio/element/android/features/messages/impl/topbars/TgChatHeaderKt;->**(**)**
 HSPLio/element/android/features/messages/impl/timeline/components/TgTimelineItemEventRowKt;->**(**)**
 HSPLio/element/android/features/messages/impl/actionlist/MessageActionsOverlayKt;->**(**)**
+HSPLio/element/android/features/messages/impl/timeline/TgTimelineViewKt**;->**(**)**
+HSPLio/element/android/features/messages/impl/timeline/components/TgTimelineItemEventRowKt$**;->**(**)**
+HSPLio/element/android/features/roomdetails/impl/RoomDetailsNode;->**(**)**
+HSPLio/element/android/features/roomdetails/impl/TgRoomDetailsViewKt**;->**(**)**
+HSPLio/element/android/libraries/mediaviewer/impl/profile/ProfileSharedMediaViewsKt**;->**(**)**

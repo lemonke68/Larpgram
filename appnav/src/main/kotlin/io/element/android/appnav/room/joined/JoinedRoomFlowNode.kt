@@ -95,6 +95,7 @@ class JoinedRoomFlowNode(
             .distinctUntilChanged()
             .onEach { isLoaded ->
                 if (isLoaded) {
+                    android.util.Log.i("LarpReopen", "navigate-loaded")
                     backstack.newRoot(NavTarget.Loaded)
                 } else {
                     backstack.newRoot(NavTarget.Loading)

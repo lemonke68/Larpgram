@@ -8,7 +8,9 @@
 
 package io.element.android.features.messages.impl.actionlist
 
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -29,7 +31,7 @@ import androidx.compose.ui.unit.toSize
  */
 class MessageActionsAnchor {
     private val coordinates = mutableMapOf<String, LayoutCoordinates>()
-    private val layers = mutableMapOf<String, GraphicsLayer>()
+    private val layers = mutableStateMapOf<String, GraphicsLayer>()
 
     /**
      * Координаты нажатого пузыря для открытого меню. State, потому что оверлей появляется по
@@ -55,6 +57,9 @@ class MessageActionsAnchor {
 
     fun unregister(id: String) {
         coordinates.remove(id)
+    }
+
+    fun unregisterLayer(id: String) {
         layers.remove(id)
     }
 
@@ -80,3 +85,5 @@ class MessageActionsAnchor {
  * `static`, потому что значение задаётся раз за сессию экрана, а не туда-сюда.
  */
 val LocalMessageActionsAnchor = staticCompositionLocalOf<MessageActionsAnchor?> { null }
+
+internal val LocalMessageActionsCapture = compositionLocalOf<String?> { null }

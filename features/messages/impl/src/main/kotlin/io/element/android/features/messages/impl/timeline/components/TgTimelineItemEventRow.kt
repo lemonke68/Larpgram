@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -67,6 +68,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.constraintlayout.compose.ConstrainScope
@@ -74,6 +77,7 @@ import androidx.constraintlayout.compose.ConstraintLayout
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.actionlist.LocalMessageActionsAnchor
+import io.element.android.features.messages.impl.actionlist.LocalMessageActionsCapture
 import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.TimelineRoomInfo
 import io.element.android.features.messages.impl.timeline.components.event.CircleDurationLabel
@@ -507,12 +511,18 @@ private fun TimelineItemEventRowContent(
     // несколько точек входа (пузырь, содержимое, время), и в группах оно уходило мимо обёртки.
     val messageActionsAnchor = LocalMessageActionsAnchor.current
     val eventKey = event.id.value
-    // Пузырь рисует себя через слой: меню долгого нажатия берёт из него копию пузыря целиком,
-    // со своей формой и хвостом, а не снимок экрана с шапкой и полем ввода поверх.
-    val bubbleLayer = rememberGraphicsLayer()
-    DisposableEffect(messageActionsAnchor, eventKey, bubbleLayer) {
-        messageActionsAnchor?.registerLayer(eventKey, bubbleLayer)
+    DisposableEffect(messageActionsAnchor, eventKey) {
         onDispose { messageActionsAnchor?.unregister(eventKey) }
+    }
+    val bubbleLayer = if (messageActionsAnchor != null && LocalMessageActionsCapture.current == eventKey) {
+        rememberGraphicsLayer().also { layer ->
+            DisposableEffect(messageActionsAnchor, eventKey, layer) {
+                messageActionsAnchor.registerLayer(eventKey, layer)
+                onDispose { messageActionsAnchor.unregisterLayer(eventKey) }
+            }
+        }
+    } else {
+        null
     }
 
     // Правка форка: посты канала всегда слева и в «чужом» цвете — и у автора тоже, как в TG.
@@ -524,36 +534,30 @@ private fun TimelineItemEventRowContent(
         start.linkTo(parent.start)
     }
 
-    ConstraintLayout(
-        modifier = modifier
-            .wrapContentHeight()
-            .fillMaxWidth(),
-    ) {
-        val (
-            sender,
-            message,
-            reactions,
-            pinIcon,
-            channelComments,
-        ) = createRefs()
-
-        // Правка форка: аватар больше не наезжает на угол пузыря сверху, а стоит слева от него
-        // и прижат к низу группы, как в макете. Имя отправителя переехало внутрь пузыря, см.
-        // MessageEventBubbleContent.
-        // Правка форка: в канале TG посты пишет сам канал — ни аватара, ни имени автора.
-        if (event.showSenderAvatar && !timelineRoomInfo.isDm && !timelineRoomInfo.isChannel) {
-            MessageSenderAvatar(
-                event.senderAvatar,
-                onUserDataClick,
-                Modifier
-                    .constrainAs(sender) {
-                        bottom.linkTo(message.bottom)
-                        start.linkTo(parent.start, margin = AVATAR_START_MARGIN)
-                    }
-                    .zIndex(1f),
-            )
-        }
-
+    val showAvatar = event.showSenderAvatar && !timelineRoomInfo.isDm && !timelineRoomInfo.isChannel
+    val isEventPinned = SHOW_PIN_ICON && timelineRoomInfo.pinnedEventIds.contains(event.eventId)
+    val showStandaloneComments = event.content.isBubbleless && timelineRoomInfo.isChannel && timelineRoomInfo.channelDiscussionRoomId != null
+    val hasReactions = event.reactionsState.reactions.isNotEmpty()
+    val reactionsInBubble = hasReactions && !event.content.isBubbleless
+    val showStandaloneReactions = hasReactions && !reactionsInBubble
+    val startMargin = if (timelineRoomInfo.isDm || timelineRoomInfo.isChannel) 16.dp else BUBBLE_INCOMING_OFFSET
+    // Larpgram (роумлесс, gap D): TG-чип «Комментарии» под постом канала, влитый в карточку.
+    // Старые текстовые посты несут ссылку на дискуссию в своём контенте; новые текстовые, медиа
+    // и стикеры зеркалятся в дискуссию по id поста, поэтому чип у них есть, когда у канала есть
+    // дискуссия.
+    // Разбор JSON события — только в канале и один раз на строку (раньше — дважды на каждую
+    // строку любого чата при скролле).
+    val isChannel = timelineRoomInfo.isChannel
+    val commentRef = remember(event.id, isChannel) {
+        if (isChannel) event.debugInfo.originalJson?.let { ChannelDiscussion.commentRefFromPost(it) } else null
+    }
+    val hasTextComments = commentRef != null
+    // Число комментариев: текстовый пост коррелируется по correlation-id из своего контента,
+    // медиа-пост — по своему eventId (в его зеркале comment_id = eventId поста). Нет числа
+    // (дискуссия ещё не загружена) → подпись без числа.
+    val commentKey = commentRef?.second ?: event.eventId?.value
+    val commentCount = commentKey?.let { timelineRoomInfo.channelCommentCounts[it] }
+    val bubble: @Composable (Modifier) -> Unit = { bubbleModifier ->
         val currentContentValidationState by rememberEventContentValidationState(eventId = event.eventId, needsValidation = event.content.isMedia)
             .collectOverallState()
         val needsInvalidContentCustomisations =
@@ -571,17 +575,6 @@ private fun TimelineItemEventRowContent(
             background to border
         }
 
-        // Larpgram (роумлесс, gap D): TG-чип «Комментарии» под постом канала, влитый в карточку.
-        // Старые текстовые посты несут ссылку на дискуссию в своём контенте; новые текстовые, медиа
-        // и стикеры зеркалятся в дискуссию по id поста, поэтому чип у них есть, когда у канала есть
-        // дискуссия.
-        // Разбор JSON события — только в канале и один раз на строку (раньше — дважды на каждую
-        // строку любого чата при скролле).
-        val isChannel = timelineRoomInfo.isChannel
-        val commentRef = remember(event.id, isChannel) {
-            if (isChannel) event.debugInfo.originalJson?.let { ChannelDiscussion.commentRefFromPost(it) } else null
-        }
-        val hasTextComments = commentRef != null
         val isMirroredPost = event.content is TimelineItemImageContent ||
             event.content is TimelineItemVideoContent ||
             event.content is TimelineItemAudioContent ||
@@ -592,11 +585,6 @@ private fun TimelineItemEventRowContent(
             event.content is TimelineItemTextBasedContent
         val showChannelComments = timelineRoomInfo.isChannel &&
             (hasTextComments || (isMirroredPost && timelineRoomInfo.channelDiscussionRoomId != null))
-        // Число комментариев: текстовый пост коррелируется по correlation-id из своего контента,
-        // медиа-пост — по своему eventId (в его зеркале comment_id = eventId поста). Нет числа
-        // (дискуссия ещё не загружена) → подпись без числа.
-        val commentKey = commentRef?.second ?: event.eventId?.value
-        val commentCount = commentKey?.let { timelineRoomInfo.channelCommentCounts[it] }
         val commentsFooter: (@Composable () -> Unit)? = if (showChannelComments) {
             { ChannelPostCommentsFooter(count = commentCount, onClick = { eventSink(TimelineEvent.OpenChannelPostComments(event)) }) }
         } else {
@@ -604,7 +592,6 @@ private fun TimelineItemEventRowContent(
         }
 
         // Правка форка: реакции рисуются внутри пузыря (A-008), если пузырь есть.
-        val reactionsInBubble = event.reactionsState.reactions.isNotEmpty() && !event.content.isBubbleless
 
         // Message bubble
         val bubbleState = BubbleState(
@@ -616,7 +603,7 @@ private fun TimelineItemEventRowContent(
             modifier = Modifier
                 .onGloballyPositioned { messageActionsAnchor?.register(eventKey, it) }
                 .then(
-                    if (messageActionsAnchor != null) {
+                    if (bubbleLayer != null) {
                         Modifier.drawWithContent {
                             bubbleLayer.record { this@drawWithContent.drawContent() }
                             drawLayer(bubbleLayer)
@@ -625,17 +612,7 @@ private fun TimelineItemEventRowContent(
                         Modifier
                     }
                 )
-                .constrainAs(message) {
-                    // Правка форка: пузырь больше не привязан к низу блока отправителя, аватар
-                    // теперь стоит сбоку. Место под аватар держится отступом слева.
-                    top.linkTo(parent.top)
-                    if (isMineLayout) {
-                        end.linkTo(parent.end, margin = 16.dp)
-                    } else {
-                        val startMargin = if (timelineRoomInfo.isDm || timelineRoomInfo.isChannel) 16.dp else BUBBLE_INCOMING_OFFSET
-                        start.linkTo(parent.start, margin = startMargin)
-                    }
-                },
+                .then(bubbleModifier),
             state = bubbleState,
             interactionSource = interactionSource,
             onClick = onContentClick,
@@ -682,11 +659,69 @@ private fun TimelineItemEventRowContent(
                 eventContentView = eventContentView,
             )
         }
+    }
+    if (!showAvatar && !isEventPinned && !showStandaloneComments && !showStandaloneReactions) {
+        // Measure with the full row width, as in the constrained branch. Insetting the
+        // constraints would change the bubble's percentage-based maximum width.
+        Layout(
+            modifier = modifier.wrapContentHeight().fillMaxWidth(),
+            content = { bubble(Modifier) },
+        ) { measurables, constraints ->
+            val message = measurables.single().measure(constraints.copy(minWidth = 0, minHeight = 0))
+            val margin = (if (isMineLayout) 16.dp else startMargin).roundToPx()
+            val width = constraints.constrainWidth(message.width + margin)
+            val x = if (isMineLayout) width - message.width - margin else margin
+            layout(width, constraints.constrainHeight(message.height)) {
+                message.placeRelative(x, 0)
+            }
+        }
+        return
+    }
+
+    ConstraintLayout(
+        modifier = modifier
+            .wrapContentHeight()
+            .fillMaxWidth(),
+    ) {
+        val (
+            sender,
+            message,
+            reactions,
+            pinIcon,
+            channelComments,
+        ) = createRefs()
+
+        // Правка форка: аватар больше не наезжает на угол пузыря сверху, а стоит слева от него
+        // и прижат к низу группы, как в макете. Имя отправителя переехало внутрь пузыря, см.
+        // MessageEventBubbleContent.
+        // Правка форка: в канале TG посты пишет сам канал — ни аватара, ни имени автора.
+        if (showAvatar) {
+            MessageSenderAvatar(
+                event.senderAvatar,
+                onUserDataClick,
+                Modifier
+                    .constrainAs(sender) {
+                        bottom.linkTo(message.bottom)
+                        start.linkTo(parent.start, margin = AVATAR_START_MARGIN)
+                    }
+                    .zIndex(1f),
+            )
+        }
+
+        bubble(
+            Modifier.constrainAs(message) {
+                top.linkTo(parent.top)
+                if (isMineLayout) {
+                    end.linkTo(parent.end, margin = 16.dp)
+                } else {
+                    start.linkTo(parent.start, margin = startMargin)
+                }
+            }
+        )
 
         // Pin icon
         // Правка форка: в Telegram у закреплённого сообщения значка сбоку нет — закреп видно в
         // плашке под шапкой.
-        val isEventPinned = SHOW_PIN_ICON && timelineRoomInfo.pinnedEventIds.contains(event.eventId)
         if (isEventPinned) {
             Icon(
                 imageVector = CompoundIcons.PinSolid(),
@@ -709,7 +744,7 @@ private fun TimelineItemEventRowContent(
         // Larpgram: у безпузырного поста канала (стикер/гифка/кружок) карточки нет — влить чип
         // некуда, а снизу он раздвигал вертикальный ритм. Ставим круглый бабл СБОКУ от контента
         // (по образцу pinIcon), низом по низу — тот же ряд, дефолтный спейсинг до следующего поста.
-        if (event.content.isBubbleless && timelineRoomInfo.isChannel && timelineRoomInfo.channelDiscussionRoomId != null) {
+        if (showStandaloneComments) {
             StandaloneChannelCommentsChip(
                 count = commentCount,
                 onClick = { eventSink(TimelineEvent.OpenChannelPostComments(event)) },
@@ -728,7 +763,7 @@ private fun TimelineItemEventRowContent(
 
         // Reactions
         // Правка форка: снаружи пузыря только у безпузырного контента (стикер, гифка, кружок).
-        if (event.reactionsState.reactions.isNotEmpty() && !reactionsInBubble) {
+        if (showStandaloneReactions) {
             TimelineItemReactionsView(
                 reactionsState = event.reactionsState,
                 userCanSendReaction = timelineRoomInfo.userHasPermissionToSendReaction,

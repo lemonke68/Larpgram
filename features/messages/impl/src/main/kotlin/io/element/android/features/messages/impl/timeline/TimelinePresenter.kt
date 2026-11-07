@@ -417,6 +417,7 @@ class TimelinePresenter(
                     )
                     timelineItemIndexer.process(rendered)
                     timelineItems = rendered.toImmutableList()
+                    android.util.Log.i("LarpReopen", "models-ready count=${rendered.count { it is TimelineItem.Event }}")
 
                     analyticsService.run {
                         finishLongRunningTransaction(DisplayFirstTimelineItems)
