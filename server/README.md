@@ -38,3 +38,14 @@ Tailscale.
 сервис запускает systemd (`larpgram@<папка>.service`, логи в `journalctl`). Вручную через
 `docker compose up -d` больше не запускать: в compose `restart: "no"`, и такой контейнер не
 переживёт перезагрузку. Подробности сервисов — `key-escrow/DEPLOY.md`, `account/DEPLOY.md`.
+
+## Telegram packs
+
+The import service accepts Telegram sticker sets and custom emoji sets through the Bot API. Deploy `tg-import` before updating the clients. The existing bot token, proxy, and public `/import` route are used for both pack types.
+
+- Preserve `cache/packs/` across deploys. It holds the pack catalog and last checks. Converted media can be regenerated and remains subject to `CACHE_LIMIT_MB`.
+- Each registered set is checked after 24 hours. The worker looks for due checks at startup and every 15 minutes. When a set grows, it downloads new file IDs and publishes the updated manifest together. A failed download leaves the previous manifest readable until the next successful check.
+- Recent clients register previously saved Telegram packs on their first refresh. Web applies updates after Matrix sync starts. Android checks when a chat resumes or its media picker opens. The clients append missing files to the account pack and retain existing MXC URLs. A signed-out account receives the new entries when a client next signs in and refreshes.
+- Emoji packs are stored with `emoticon` usage. Messages use Matrix HTML inline images with a plain-text fallback. Reactions use the image MXC URI as the reaction key.
+
+Run the catalog checks with `node --test server/tg-import/app/pack-catalog.test.js`.

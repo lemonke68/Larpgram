@@ -7,8 +7,7 @@ services:
     restart: "no"
     env_file: .env
     volumes:
-      # Кэш сконвертированных стикеров: один и тот же пак считается один раз на всех.
-      # Лежит на SSD, содержимое одноразовое, размер ограничен CACHE_LIMIT_MB.
+      # Converted files are disposable. Preserve cache/packs across deployments for daily refresh.
       - ./cache:/cache
     networks:
       - web

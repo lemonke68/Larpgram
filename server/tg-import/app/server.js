@@ -21,6 +21,7 @@ const http = require('http')
 const os = require('os')
 const path = require('path')
 const { ProxyAgent, setGlobalDispatcher } = require('undici')
+const { PackCatalog, PACK_NAME_RE, FILE_ID_RE: UNIQUE_ID_RE } = require('./pack-catalog')
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN
 const PORT = Number(process.env.PORT || 3000)
@@ -40,12 +41,9 @@ const CONV_VERSION = 'v2'
 const MAX_SIDE = Number(process.env.STICKER_MAX_SIDE || 384)
 // Имя пака в Telegram: латиница, цифры и подчёркивания. Проверяем сами, чтобы не
 // подставлять в URL что попало.
-const PACK_NAME_RE = /^[A-Za-z0-9_]{1,64}$/
-// file_unique_id приходит от клиента и становится частью имени файла в кэше, поэтому
-// проверяется строго: иначе получили бы обход каталога.
-const UNIQUE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/
 // Форматы, которые Matrix-клиенты не покажут и которые поэтому конвертируем.
 const CONVERTIBLE = new Set(['.tgs', '.webm'])
+const IMAGE_EXTENSIONS = ['.webp', '.png', '.jpg', '.jpeg', '.gif']
 
 if (!BOT_TOKEN) {
   console.error('TELEGRAM_BOT_TOKEN не задан, импорт работать не будет')
@@ -99,7 +97,7 @@ function sendJson(res, status, payload) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(data),
-    'Cache-Control': status === 200 ? 'public, max-age=600' : 'no-store',
+    'Cache-Control': 'no-store',
   })
   res.end(data)
 }
@@ -111,7 +109,10 @@ function sendJson(res, status, payload) {
  * обычные webp, потому что /file отдаёт их уже сконвертированными.
  */
 function normalizePack(set) {
-  const stickers = (set.stickers || []).map((s) => {
+  const kind = set.sticker_type === 'custom_emoji' ? 'emoji' : 'sticker'
+  const stickers = (set.stickers || []).filter(s =>
+    typeof s.file_id === 'string' && typeof s.file_unique_id === 'string' && UNIQUE_ID_RE.test(s.file_unique_id),
+  ).map((s) => {
     const animated = Boolean(s.is_animated || s.is_video)
     // У сконвертированных меняется размер, а вес заранее неизвестен: пусть клиент
     // возьмёт его из самого файла.
@@ -131,10 +132,11 @@ function normalizePack(set) {
   })
 
   return {
-    slug: `tg-${set.name}`,
+    slug: `tg-${kind === 'emoji' ? 'emoji-' : ''}${set.name}`,
+    kind,
     name: set.name,
     title: set.title || set.name,
-    total: (set.stickers || []).length,
+    total: stickers.length,
     stickers,
   }
 }
@@ -166,13 +168,12 @@ function cachePath(uniqueId) {
 
 async function cachedFile(uniqueId) {
   if (!UNIQUE_ID_RE.test(uniqueId || '')) return null
-  const file = cachePath(uniqueId)
-  try {
-    const stat = await fsp.stat(file)
-    return stat.size > 0 ? file : null
-  } catch {
-    return null
+  for (const ext of IMAGE_EXTENSIONS) {
+    const file = path.join(CACHE_DIR, `${CONV_VERSION}-${uniqueId}${ext}`)
+    const stat = await fsp.stat(file).catch(() => null)
+    if (stat?.size > 0) return file
   }
+  return null
 }
 
 /** Скачивает файл из Telegram во временный файл и отдаёт путь. */
@@ -252,7 +253,7 @@ async function ensureConverted(uniqueId, filePath) {
 async function sendFile(res, file) {
   const stat = await fsp.stat(file)
   res.writeHead(200, {
-    'Content-Type': 'image/webp',
+    'Content-Type': mimeFromPath(file),
     'Content-Length': stat.size,
     // Стикер по этому id не меняется.
     'Cache-Control': 'public, max-age=604800, immutable',
@@ -289,6 +290,39 @@ function prewarm(pack) {
   }
 }
 
+async function downloadSticker(sticker) {
+  if (await cachedFile(sticker.fileUniqueId)) return
+  const meta = await callTelegram('getFile', { file_id: sticker.fileId })
+  const filePath = meta.body?.result?.file_path
+  if (!filePath || meta.body.result.file_unique_id !== sticker.fileUniqueId) {
+    throw new Error('Telegram did not return the sticker file')
+  }
+  const ext = path.extname(filePath).toLowerCase()
+  if (CONVERTIBLE.has(ext)) {
+    await ensureConverted(sticker.fileUniqueId, filePath)
+    return
+  }
+  if (!IMAGE_EXTENSIONS.includes(ext)) throw new Error('Unrecognized sticker format')
+  const temporary = await downloadToTmp(filePath)
+  try {
+    await fsp.rename(temporary, path.join(CACHE_DIR, `${CONV_VERSION}-${sticker.fileUniqueId}${ext}`))
+  } finally {
+    await fsp.rm(temporary, { force: true })
+  }
+}
+
+const catalog = new PackCatalog({
+  directory: path.join(CACHE_DIR, 'packs'),
+  download: downloadSticker,
+  async fetchPack(name) {
+    const result = await callTelegram('getStickerSet', { name })
+    if (result.body?.ok) return normalizePack(result.body.result)
+    const description = result.body?.description || ''
+    const notFound = /not found|invalid/i.test(description)
+    throw Object.assign(new Error('Telegram getStickerSet failed'), { notFound })
+  },
+})
+
 /**
  * Удаляет самое давнее, если кэш перерос лимит. Файлы одноразово вычисляемые, так что
  * потеря безобидна: следующий импорт посчитает заново.
@@ -299,7 +333,7 @@ async function sweepCache() {
     const files = []
     let total = 0
     for (const name of names) {
-      if (!name.endsWith('.webp')) continue
+      if (!IMAGE_EXTENSIONS.includes(path.extname(name))) continue
       const file = path.join(CACHE_DIR, name)
       const stat = await fsp.stat(file).catch(() => null)
       if (!stat?.isFile()) continue
@@ -325,6 +359,7 @@ async function sweepCache() {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost')
+  res.setHeader('Access-Control-Allow-Origin', '*')
 
   if (url.pathname === '/health') {
     return sendJson(res, 200, { ok: true, hasToken: Boolean(BOT_TOKEN), converting: running })
@@ -340,22 +375,14 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 400, { error: 'bad_pack_name' })
     }
     try {
-      const result = await callTelegram('getStickerSet', { name })
-      if (!result.body?.ok) {
-        const description = result.body?.description || ''
-        // Telegram не различает «нет такого пака» и «бот его не видит» кодом ответа.
-        const notFound = /not found|invalid/i.test(description)
-        return sendJson(res, notFound ? 404 : 502, {
-          error: notFound ? 'pack_not_found' : 'upstream_error',
-        })
-      }
-      const pack = normalizePack(result.body.result)
+      const pack = await catalog.get(name)
       if (pack.stickers.length === 0) {
         return sendJson(res, 422, { error: 'empty_pack', total: pack.total })
       }
-      prewarm(pack)
+      if (!url.searchParams.has('sync')) prewarm(pack)
       return sendJson(res, 200, pack)
     } catch (error) {
+      if (error.notFound) return sendJson(res, 404, { error: 'pack_not_found' })
       console.error('getStickerSet не удался:', error.message)
       return sendJson(res, 502, { error: 'upstream_unreachable' })
     }
@@ -429,6 +456,11 @@ async function main() {
   await fsp.mkdir(path.join(CACHE_DIR, 'tmp'), { recursive: true })
   await sweepCache()
   setInterval(sweepCache, 3600_000).unref()
+  if (BOT_TOKEN) {
+    const refresh = () => catalog.refreshDue().catch(error => console.error('Pack catalog refresh failed:', error.message))
+    void refresh()
+    setInterval(refresh, 15 * 60 * 1000).unref()
+  }
 
   server.listen(PORT, () => {
     console.log(

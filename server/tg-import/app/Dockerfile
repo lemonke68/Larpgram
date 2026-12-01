@@ -24,9 +24,9 @@ COPY package.json ./
 RUN npm install --omit=dev --no-audit --no-fund \
     && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
        /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
-COPY server.js convert.py ./
+COPY server.js pack-catalog.js convert.py ./
 
-# Кэш сконвертированных стикеров. Содержимое одноразовое: потеряется — пересчитается.
+# Media can be regenerated. The packs directory tracks registrations and last checks.
 ENV CACHE_DIR=/cache
 RUN mkdir -p /cache/tmp && chown -R node:node /cache
 
