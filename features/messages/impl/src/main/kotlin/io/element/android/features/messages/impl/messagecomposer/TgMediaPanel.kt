@@ -28,7 +28,11 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.focus.FocusRequester
+import io.element.android.libraries.designsystem.components.tg.LocalTgSearchFocusRequester
+import io.element.android.compound.R as CompoundR
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -221,11 +225,15 @@ fun TgMediaPanel(
     val height = controller.visibleHeight()
     if (height <= 0.dp) return
     val isLight = ElementTheme.isLightTheme
-    val background = if (isLight) Color(0xFFF0F2F5) else Color(0xFF1E1E1F)
+    val background = if (isLight) Color.White else Color(0xFF202230)
+    val field = if (isLight) Color(0xFFF0EDF7) else Color(0xFF272936)
+    val selected = if (isLight) Color(0xFFE9E0FA) else Color(0xFF352A50)
+    val accent = if (isLight) Color(0xFF5737A7) else Color(0xFFD5C6FF)
+    val searchRequester = remember { FocusRequester() }
     val tabs = buildList {
         add(TgMediaPanelTab.Emoji)
-        if (gifContent != null) add(TgMediaPanelTab.Gif)
         if (stickerContent != null) add(TgMediaPanelTab.Stickers)
+        if (gifContent != null) add(TgMediaPanelTab.Gif)
     }
     Column(
         modifier = modifier
@@ -241,62 +249,62 @@ fun TgMediaPanel(
                 .padding(top = 6.dp),
         ) {
             val contentModifier = Modifier.fillMaxSize()
-            when (controller.tab) {
-                TgMediaPanelTab.Emoji -> emojiContent(contentModifier)
-                TgMediaPanelTab.Gif -> gifContent?.invoke(contentModifier)
-                TgMediaPanelTab.Stickers -> stickerContent?.invoke(contentModifier)
+            CompositionLocalProvider(LocalTgSearchFocusRequester provides searchRequester) {
+                when (controller.tab) {
+                    TgMediaPanelTab.Emoji -> emojiContent(contentModifier)
+                    TgMediaPanelTab.Gif -> gifContent?.invoke(contentModifier)
+                    TgMediaPanelTab.Stickers -> stickerContent?.invoke(contentModifier)
+                }
             }
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp),
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
+            IconButton(onClick = {
+                searchRequester.requestFocus()
+                keyboardController?.show()
+            }) {
+                Icon(CompoundIcons.Search(), stringResource(R.string.larpgram_media_panel_search), Modifier.size(19.dp))
+            }
             Row(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .clip(CircleShape)
-                    .background(if (isLight) Color(0x0F000000) else Color(0x14FFFFFF))
-                    .padding(3.dp),
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(field).padding(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 tabs.forEach { tab ->
                     val isSelected = tab == controller.tab
-                    Text(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(if (isSelected) (if (isLight) Color.White else Color(0x28FFFFFF)) else Color.Transparent)
+                    val color = if (isSelected) accent else ElementTheme.colors.textSecondary
+                    Row(
+                        modifier = Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(10.dp))
+                            .background(if (isSelected) selected else Color.Transparent)
                             .clickable {
                                 controller.selectTab(tab)
                                 focusManager.clearFocus()
                                 keyboardController?.hide()
-                            }
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
-                        text = tab.titleRes?.let { stringResource(it) } ?: tab.fixedTitle.orEmpty(),
-                        style = ElementTheme.typography.fontBodyMdMedium,
-                        color = if (isSelected) ElementTheme.colors.textPrimary else ElementTheme.colors.textSecondary,
-                    )
+                            },
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val icon = when (tab) {
+                            TgMediaPanelTab.Emoji -> CompoundR.drawable.ic_compound_reaction
+                            TgMediaPanelTab.Stickers -> CompoundR.drawable.ic_compound_sticker
+                            TgMediaPanelTab.Gif -> R.drawable.ic_larpgram_picker_gif
+                        }
+                        Icon(icon, null, Modifier.size(15.dp), color)
+                        Text(tab.titleRes?.let { stringResource(it) } ?: tab.fixedTitle.orEmpty(),
+                            style = ElementTheme.typography.fontBodySmMedium, color = color, maxLines = 1)
+                    }
                 }
             }
-            if (controller.tab == TgMediaPanelTab.Emoji) {
-                IconButton(
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 4.dp),
-                    onClick = onBackspace,
-                ) {
-                    Icon(
-                        modifier = Modifier.size(24.dp),
-                        imageVector = CompoundIcons.Backspace(),
-                        contentDescription = stringResource(R.string.larpgram_media_panel_backspace),
-                        tint = if (isLight) Color(0xFF8C9197) else Color(0xFF7B8187),
-                    )
-                }
+            IconButton(onClick = onBackspace, enabled = controller.tab == TgMediaPanelTab.Emoji) {
+                Icon(CompoundIcons.Backspace(), stringResource(R.string.larpgram_media_panel_backspace), Modifier.size(19.dp))
             }
         }
         Box(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
 }
 
-private val PANEL_RADIUS = 29.dp
-private val DEFAULT_KEYBOARD_HEIGHT = 290.dp
+private val PANEL_RADIUS = 24.dp
+private val DEFAULT_KEYBOARD_HEIGHT = 347.dp
 private val MIN_KEYBOARD_HEIGHT = 120.dp

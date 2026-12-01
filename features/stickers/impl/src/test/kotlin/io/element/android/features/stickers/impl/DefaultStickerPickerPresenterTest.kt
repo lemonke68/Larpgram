@@ -36,6 +36,7 @@ class DefaultStickerPickerPresenterTest {
         coEvery { importer.import(any()) } returns ImportResult.Success(updated, 0)
         val recent = mockk<RecentStickersStore>()
         coEvery { recent.getRecent() } returns emptyList()
+        coEvery { recent.getFavorites() } returns emptyList()
         val presenter = DefaultStickerPickerPresenter(source, FakeJoinedRoom(), FakeMatrixClient(), importer, recent)
         presenter.test {
             val loaded = consumeItemsUntilPredicate { !it.isLoading }.last()
@@ -51,5 +52,6 @@ class DefaultStickerPickerPresenterTest {
         every { id } returns ImagePackId.Saved("same-id")
         every { displayName } returns name
         every { stickers } returns listOf(mockk(relaxed = true))
+        every { emoticons } returns emptyList()
     }
 }

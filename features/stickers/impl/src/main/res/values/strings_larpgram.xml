@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Модуль форка: строки стикеров. -->
 <resources>
+    <string name="larpgram_emoji_import_title">Import Telegram emoji</string>
+    <string name="larpgram_emoji_import_hint">Enter a Telegram emoji pack link or short name.</string>
+    <string name="larpgram_emoji_import_progress">Importing emoji…</string>
+    <string name="larpgram_emoji_import_empty">This pack has no emoji.</string>
+    <string name="larpgram_emoji_import_placeholder">t.me/addemoji/…</string>
+    <string name="larpgram_emoji_custom">Custom emoji</string>
+    <string name="larpgram_emoji_standard">Standard emoji</string>
     <string name="larpgram_stickers_empty">No stickers yet</string>
     <string name="larpgram_stickers_add_from_telegram">Add a pack from Telegram</string>
     <string name="larpgram_stickers_add_pack">Add pack</string>
@@ -19,4 +26,9 @@
     <string name="larpgram_stickers_import_failed">That did not work. Try again.</string>
     <string name="larpgram_stickers_import_add">Add</string>
     <string name="larpgram_stickers_import_placeholder">pack name</string>
+    <string name="larpgram_stickers_favorites">Favorites</string>
+    <string name="larpgram_stickers_recent">Recently sent</string>
+    <string name="larpgram_stickers_search">Search stickers</string>
+    <string name="larpgram_stickers_add_favorite">Add to favorites</string>
+    <string name="larpgram_stickers_remove_favorite">Remove from favorites</string>
 </resources>

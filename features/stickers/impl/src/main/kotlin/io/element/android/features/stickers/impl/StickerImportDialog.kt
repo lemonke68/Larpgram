@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import io.element.android.features.stickers.impl.import.TelegramPackKind
 import io.element.android.libraries.designsystem.components.dialogs.ListDialog
 import io.element.android.libraries.designsystem.theme.components.TextField
 
@@ -29,11 +30,12 @@ import io.element.android.libraries.designsystem.theme.components.TextField
 fun StickerImportDialog(state: StickerPickerState) {
     val importState = state.importState
     if (importState is ImportState.Hidden) return
+    val emoji = state.importKind == TelegramPackKind.Emoji
 
     var packName by rememberSaveable { mutableStateOf("") }
     val isFinished = importState is ImportState.Done || importState is ImportState.Error
     val subtitle = when (importState) {
-        is ImportState.InProgress -> stringResource(R.string.larpgram_stickers_import_progress)
+        is ImportState.InProgress -> stringResource(if (emoji) R.string.larpgram_emoji_import_progress else R.string.larpgram_stickers_import_progress)
         // Про пропущенные говорим прямо, иначе человек решит, что пак приехал битым.
         is ImportState.Done -> if (importState.skipped > 0) {
             stringResource(R.string.larpgram_stickers_import_done_skipped, importState.packName, importState.skipped)
@@ -43,17 +45,17 @@ fun StickerImportDialog(state: StickerPickerState) {
         is ImportState.Error -> stringResource(
             when (importState.reason) {
                 ImportErrorReason.NotFound -> R.string.larpgram_stickers_import_not_found
-                ImportErrorReason.EmptyPack -> R.string.larpgram_stickers_import_empty
+                ImportErrorReason.EmptyPack -> if (emoji) R.string.larpgram_emoji_import_empty else R.string.larpgram_stickers_import_empty
                 ImportErrorReason.Failed -> R.string.larpgram_stickers_import_failed
             }
         )
-        else -> stringResource(R.string.larpgram_stickers_import_hint)
+        else -> stringResource(if (emoji) R.string.larpgram_emoji_import_hint else R.string.larpgram_stickers_import_hint)
     }
 
     // ListDialog, а не ConfirmationDialog: у последнего нет слота под содержимое,
     // и поле ввода уезжает в слот иконки, то есть выше заголовка.
     ListDialog(
-        title = stringResource(R.string.larpgram_stickers_import_title),
+        title = stringResource(if (emoji) R.string.larpgram_emoji_import_title else R.string.larpgram_stickers_import_title),
         subtitle = subtitle,
         submitText = stringResource(if (isFinished) R.string.larpgram_stickers_ok else R.string.larpgram_stickers_import_add),
         enabled = isFinished || (importState is ImportState.Asking && packName.isNotBlank()),
@@ -71,7 +73,7 @@ fun StickerImportDialog(state: StickerPickerState) {
                 TextField(
                     value = packName,
                     onValueChange = { packName = it },
-                    placeholder = stringResource(R.string.larpgram_stickers_import_placeholder),
+                    placeholder = stringResource(if (emoji) R.string.larpgram_emoji_import_placeholder else R.string.larpgram_stickers_import_placeholder),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )

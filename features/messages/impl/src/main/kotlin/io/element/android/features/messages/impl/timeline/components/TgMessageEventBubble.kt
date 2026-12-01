@@ -82,6 +82,7 @@ fun TgMessageEventBubble(
     // Правка форка: стикеры, гифки и кружочки рисуются прямо на обоях. Тогда ни подложки,
     // ни хвостика, ни отступа под него быть не должно.
     showBubble: Boolean = true,
+    onDoubleClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val clickableModifier = if (isTalkbackActive()) {
@@ -90,6 +91,7 @@ fun TgMessageEventBubble(
         Modifier
             .combinedClickable(
                 onClick = onClick,
+                onDoubleClick = onDoubleClick,
                 onLongClick = onLongClick,
                 indication = ripple(),
                 interactionSource = interactionSource

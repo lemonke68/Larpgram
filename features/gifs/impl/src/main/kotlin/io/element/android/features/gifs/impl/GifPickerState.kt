@@ -11,7 +11,7 @@ package io.element.android.features.gifs.impl
 import kotlinx.collections.immutable.ImmutableList
 
 /**
- * @param query что набрано в поиске, пусто означает подборку популярного.
+ * @param query что набрано в поиске, пусто означает недавно отправленные GIF.
  * @param gifs текущая выдача.
  * @param isLoading идёт первый запрос по текущему запросу.
  * @param hasFailed запрос не удался: нет сети, прокси лежит или ключ не задан.
@@ -21,12 +21,11 @@ data class GifPickerState(
     val gifs: ImmutableList<Gif>,
     val isLoading: Boolean,
     val hasFailed: Boolean,
-    /** Показываются недавно отправленные, а не выдача поиска. */
-    val isShowingRecent: Boolean,
+    val recentGifs: ImmutableList<Gif>,
     val eventSink: (GifPickerEvents) -> Unit,
 ) {
     /** Показывать «ничего не нашлось»: искали, не упали, а результата нет. */
-    val isEmpty: Boolean get() = !isLoading && !hasFailed && gifs.isEmpty()
+    val isEmpty: Boolean get() = !isLoading && !hasFailed && gifs.isEmpty() && recentGifs.isEmpty()
 }
 
 sealed interface GifPickerEvents {

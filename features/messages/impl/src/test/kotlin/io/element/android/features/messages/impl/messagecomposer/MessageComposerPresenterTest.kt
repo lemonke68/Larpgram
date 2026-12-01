@@ -1880,6 +1880,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
         ),
         draftService = draftService,
         forkActions = ComposerForkActions(
+            imagePackSource = mockk(),
             room = room,
             matrixClient = FakeMatrixClient(),
             mediaSenderFactory = MediaSenderFactory { timelineMode ->

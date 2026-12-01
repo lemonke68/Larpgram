@@ -319,6 +319,7 @@ class MessageComposerPresenterSlashCommandTest {
         ),
         draftService = draftService,
         forkActions = ComposerForkActions(
+            imagePackSource = io.mockk.mockk(),
             room = room,
             matrixClient = FakeMatrixClient(),
             mediaSenderFactory = { error("not used") },

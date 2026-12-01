@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="larpgram_emoji_import_title">Импорт эмодзи из Telegram</string>
+    <string name="larpgram_emoji_import_hint">Введите ссылку Telegram или короткое имя набора эмодзи.</string>
+    <string name="larpgram_emoji_import_progress">Импортируем эмодзи…</string>
+    <string name="larpgram_emoji_import_empty">В этом паке нет эмодзи.</string>
+    <string name="larpgram_emoji_import_placeholder">t.me/addemoji/…</string>
+    <string name="larpgram_emoji_custom">Пользовательские эмодзи</string>
+    <string name="larpgram_emoji_standard">Обычные эмодзи</string>
     <string name="larpgram_stickers_empty">Стикеров пока нет</string>
     <string name="larpgram_stickers_add_from_telegram">Добавить пак из Telegram</string>
     <string name="larpgram_stickers_add_pack">Добавить пак</string>
@@ -18,4 +25,9 @@
     <string name="larpgram_stickers_import_failed">Не получилось. Попробуй ещё раз.</string>
     <string name="larpgram_stickers_import_add">Добавить</string>
     <string name="larpgram_stickers_import_placeholder">имя пака</string>
+    <string name="larpgram_stickers_favorites">Избранное</string>
+    <string name="larpgram_stickers_recent">Недавно отправленные</string>
+    <string name="larpgram_stickers_search">Поиск стикеров</string>
+    <string name="larpgram_stickers_add_favorite">В избранное</string>
+    <string name="larpgram_stickers_remove_favorite">Убрать из избранного</string>
 </resources>

@@ -11,6 +11,9 @@
 
 package io.element.android.features.messages.impl.actionlist
 
+import io.element.android.features.stickers.impl.StickerImage
+import io.element.android.libraries.imagepacks.api.ImagePack
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
@@ -73,15 +76,14 @@ import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.LarpgramType
 import io.element.android.emojibasebindings.Emoji
 import io.element.android.features.messages.impl.actionlist.model.TimelineItemAction
-import io.element.android.features.messages.impl.timeline.a11y.a11yReactionAction
 import io.element.android.features.messages.impl.timeline.components.customreaction.CustomReactionState
 import io.element.android.features.messages.impl.timeline.model.ReadReceiptData
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
@@ -92,10 +94,12 @@ import io.element.android.libraries.designsystem.theme.components.HorizontalDivi
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.utils.captureBlurredBackdrop
-import io.element.android.libraries.emoji.api.picker.EmojiPickerRenderer
+import io.element.android.libraries.emoji.api.picker.EmojiKeyboardItem
+import io.element.android.libraries.emoji.api.picker.EmojiKeyboardRenderer
+import io.element.android.libraries.emoji.api.picker.EmojiKeyboardSection
+import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransactionId
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -152,13 +156,14 @@ fun MessageActionsOverlay(
     // Правка форка (фаза 3): пикер эмодзи разворачивается прямо в оверлее по «+», а не
     // шторкой снизу. Состояние и рендерер прокинуты из MessagesView.
     customReactionState: CustomReactionState,
-    emojiPickerRenderer: EmojiPickerRenderer,
+    emojiKeyboardRenderer: EmojiKeyboardRenderer,
     onSelectEmoji: (EventOrTransactionId, Emoji) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     // V1 final: who read the user's message, shown first in the menu.
     readers: ImmutableList<ReadReceiptData> = persistentListOf(),
     otherMembersCount: Long? = null,
+    emojiPacks: List<ImagePack> = emptyList(),
 ) {
     val event = target.event
     val eventKey = event.id.value
@@ -304,10 +309,14 @@ fun MessageActionsOverlay(
                         // Развёрнутый пикер эмодзи вместо плашки и меню: над сообщением, как в Telegram.
                         EmojiPickerPanel(
                             target = pickerTarget,
-                            selectedEmoji = customReactionState.selectedEmoji,
-                            emojiPickerRenderer = emojiPickerRenderer,
+                            emojiKeyboardRenderer = emojiKeyboardRenderer,
                             onSelectEmoji = { emoji ->
                                 onSelectEmoji(pickerTarget.event.eventOrTransactionId, emoji)
+                                dismiss()
+                            },
+                            emojiPacks = emojiPacks,
+                            onSelectEmote = { url ->
+                                onEmojiReactionClick(url, pickerTarget.event)
                                 dismiss()
                             },
                         )
@@ -441,15 +450,15 @@ private fun ReactionPill(
                     .padding(horizontal = 6.dp, vertical = 4.dp),
             )
         }
-        Text(
-            text = "+",
-            textAlign = TextAlign.Center,
-            style = ElementTheme.typography.fontHeadingMdRegular,
-            color = ElementTheme.colors.iconSecondary,
+        Icon(
+            imageVector = CompoundIcons.ChevronDown(),
+            contentDescription = stringResource(CommonStrings.a11y_react_with_other_emojis),
+            tint = ElementTheme.colors.iconSecondary,
             modifier = Modifier
+                .size(38.dp)
                 .clip(RoundedCornerShape(50))
-                .clickable { onCustomReactionClick() }
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .clickable(onClick = onCustomReactionClick)
+                .padding(8.dp),
         )
     }
 }
@@ -459,9 +468,10 @@ private fun ReactionPill(
 @Composable
 private fun EmojiPickerPanel(
     target: CustomReactionState.Target.Success,
-    selectedEmoji: ImmutableSet<String>,
-    emojiPickerRenderer: EmojiPickerRenderer,
+    emojiKeyboardRenderer: EmojiKeyboardRenderer,
     onSelectEmoji: (Emoji) -> Unit,
+    emojiPacks: List<ImagePack>,
+    onSelectEmote: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -471,14 +481,19 @@ private fun EmojiPickerPanel(
             .clip(RoundedCornerShape(MENU_CORNER))
             .background(larpgramActionSheetColor()),
     ) {
-        emojiPickerRenderer.Render(
+        val customSections = emojiPacks.map { pack ->
+            EmojiKeyboardSection(pack.displayName.orEmpty(), pack.emoticons.map { image ->
+                EmojiKeyboardItem("${image.bestDescription} ${image.shortcode}", onSelect = { onSelectEmote(image.url) }) { imageModifier ->
+                    StickerImage(image, imageModifier)
+                }
+            })
+        }
+        emojiKeyboardRenderer.Render(
             state = target.emojiPickerState,
             onSelectEmoji = onSelectEmoji,
-            selectedEmojis = selectedEmoji,
+            onSearchFocusChange = {},
             modifier = Modifier.fillMaxSize(),
-            contentDescription = { emoji, isSelected ->
-                a11yReactionAction(emoji = emoji.unicode, userAlreadyReacted = isSelected)
-            },
+            customSections = customSections,
         )
     }
 }

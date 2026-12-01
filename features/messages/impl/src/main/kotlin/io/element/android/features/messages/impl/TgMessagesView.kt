@@ -33,10 +33,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -50,6 +52,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
@@ -57,6 +60,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -69,11 +74,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import coil3.compose.AsyncImage
 import dev.chrisbanes.haze.rememberHazeState
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.circles.impl.CircleRecorderEvents
 import io.element.android.features.circles.impl.CircleRecorderView
+import io.element.android.features.gifs.impl.Gif
 import io.element.android.features.gifs.impl.GifPickerEvents
 import io.element.android.features.gifs.impl.GifPickerView
 import io.element.android.features.location.api.LiveLocationSharingBanner
@@ -98,6 +105,8 @@ import io.element.android.features.messages.impl.messagecomposer.MessageComposer
 import io.element.android.features.messages.impl.messagecomposer.TgMediaPanel
 import io.element.android.features.messages.impl.messagecomposer.TgMediaPanelController
 import io.element.android.features.messages.impl.messagecomposer.TgMediaPanelTab
+import io.element.android.features.messages.impl.messagecomposer.customEmojiToken
+import io.element.android.features.messages.impl.messagecomposer.rememberDraftEmojiImages
 import io.element.android.features.messages.impl.messagecomposer.rememberTgMediaPanelController
 import io.element.android.features.messages.impl.messagecomposer.showKeyboardOnFocusedInput
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsPickerView
@@ -132,6 +141,7 @@ import io.element.android.features.messages.impl.voicemessages.composer.VoiceMes
 import io.element.android.features.messages.impl.voicemessages.composer.VoiceMessageSendingFailedDialog
 import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.features.stickers.impl.ImportState
+import io.element.android.features.stickers.impl.StickerImage
 import io.element.android.features.stickers.impl.StickerImportDialog
 import io.element.android.features.stickers.impl.StickerPickerEvents
 import io.element.android.features.stickers.impl.StickerSendErrorDialog
@@ -151,8 +161,10 @@ import io.element.android.libraries.designsystem.text.toAnnotatedString
 import io.element.android.libraries.designsystem.text.toDp
 import io.element.android.libraries.designsystem.theme.components.BottomSheetDragHandle
 import io.element.android.libraries.designsystem.theme.components.Icon
+import io.element.android.libraries.designsystem.theme.components.IconButton
 import io.element.android.libraries.designsystem.theme.components.Scaffold
 import io.element.android.libraries.designsystem.theme.components.Text
+import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.utils.HideKeyboardWhenDisposed
 import io.element.android.libraries.designsystem.utils.KeepScreenOn
 import io.element.android.libraries.designsystem.utils.OnLifecycleEvent
@@ -160,8 +172,10 @@ import io.element.android.libraries.designsystem.utils.rememberBlurredBackdrop
 import io.element.android.libraries.designsystem.utils.scaffoldScrollableContentInsets
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarHost
 import io.element.android.libraries.designsystem.utils.snackbar.rememberSnackbarHostState
-import io.element.android.libraries.emoji.api.picker.EmojiPickerRenderer
-import io.element.android.libraries.emoji.api.picker.NoOpEmojiPickerRenderer
+import io.element.android.libraries.emoji.api.picker.EmojiKeyboardItem
+import io.element.android.libraries.emoji.api.picker.EmojiKeyboardSection
+import io.element.android.libraries.emoji.api.picker.EmojiKeyboardRenderer
+import io.element.android.libraries.emoji.api.picker.NoOpEmojiKeyboardRenderer
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
@@ -201,9 +215,9 @@ fun TgMessagesView(
     forceJumpToBottomVisibility: Boolean = false,
     customReactionBottomSheet: @Composable () -> Unit,
     // Правка форка (фаза 3): рендерер пикера эмодзи для инлайн-разворота по «+» в оверлее.
-    emojiPickerRenderer: EmojiPickerRenderer,
+    emojiKeyboardRenderer: EmojiKeyboardRenderer,
     // Правка форка: клавиатура эмодзи для панели Telegram под полем ввода (модификатор, вставка).
-    emojiKeyboard: (@Composable (Modifier, (String) -> Unit, (Boolean) -> Unit) -> Unit)? = null,
+    emojiKeyboard: (@Composable (Modifier, (String) -> Unit, (Boolean) -> Unit, List<EmojiKeyboardSection>, (() -> Unit)?) -> Unit)? = null,
     // Правка форка: «в сети / был(а)» собеседника ЛС для шапки Telegram.
     dmPresence: UserPresence? = null,
     // Правка форка: ⋮ → «Поиск» (ChatSearchNode).
@@ -215,6 +229,9 @@ fun TgMessagesView(
 
     OnLifecycleEvent { _, event ->
         state.voiceMessageComposerState.eventSink(VoiceMessageComposerEvent.LifecycleEvent(event))
+        if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+            state.tg.stickerPickerState?.eventSink(StickerPickerEvents.SyncTelegram)
+        }
     }
 
     KeepScreenOn(state.voiceMessageComposerState.keepScreenOn)
@@ -558,10 +575,11 @@ fun TgMessagesView(
             onEmojiReactionClick = ::onEmojiReactionClick,
             // Правка форка (фаза 3): пикер эмодзи разворачивается внутри оверлея.
             customReactionState = state.customReactionState,
-            emojiPickerRenderer = emojiPickerRenderer,
+            emojiKeyboardRenderer = emojiKeyboardRenderer,
             onSelectEmoji = { uniqueId, emoji ->
                 state.eventSink(MessagesEvent.ToggleReaction(emoji.unicode, uniqueId))
             },
+            emojiPacks = state.tg.stickerPickerState?.emojiPacks.orEmpty(),
             // Правка форка (V1 final): кто прочитал своё сообщение — первым разделом меню.
             readers = remember(overlayTarget.event.id, state.timelineState.timelineItems) {
                 state.timelineState.timelineItems.readersOf(overlayTarget.event)
@@ -864,7 +882,7 @@ private fun MessagesViewComposerBottomSheetContents(
     onRoomSuccessorClick: (RoomId) -> Unit,
     onLinkClick: (String, Boolean) -> Unit,
     mediaPanel: TgMediaPanelController,
-    emojiKeyboard: (@Composable (Modifier, (String) -> Unit, (Boolean) -> Unit) -> Unit)?,
+    emojiKeyboard: (@Composable (Modifier, (String) -> Unit, (Boolean) -> Unit, List<EmojiKeyboardSection>, (() -> Unit)?) -> Unit)?,
 ) {
     val contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
 
@@ -876,11 +894,18 @@ private fun MessagesViewComposerBottomSheetContents(
     // Панель живёт дольше вкладки, поэтому при открытии GIF просим перечитать данные. Иначе
     // список недавних гифок остаётся таким, каким был при первом показе.
     LaunchedEffect(mediaPanel.isVisible, mediaPanel.tab) {
+        if (mediaPanel.isVisible && mediaPanel.tab != TgMediaPanelTab.Gif) {
+            stickerPickerState?.eventSink(StickerPickerEvents.SyncTelegram)
+        }
         if (mediaPanel.isVisible && mediaPanel.tab == TgMediaPanelTab.Gif) {
             gifPickerState?.eventSink(GifPickerEvents.Retry)
         }
     }
     val markdownState = (state.composerState.textEditorState as? TextEditorState.Markdown)?.state
+    val draftEmojiImages = rememberDraftEmojiImages(markdownState?.text?.value() ?: "", stickerPickerState?.emojiPacks.orEmpty())
+    val closeEmojiPanel = {
+        if (mediaPanel.isVisible && mediaPanel.tab == TgMediaPanelTab.Emoji) mediaPanel.close()
+    }
 
     // Правка форка: сообщение о неудачной отправке стикера живёт СНАРУЖИ шторки. Внутри
     // его бы никто не увидел: шторка закрывается в тот же момент, когда стикер уходит.
@@ -916,6 +941,9 @@ private fun MessagesViewComposerBottomSheetContents(
             )
         }
         state.userEventPermissions.canSendMessage -> {
+            var pendingGif by remember { mutableStateOf<Gif?>(null) }
+            val focusManager = LocalFocusManager.current
+            val keyboardController = LocalSoftwareKeyboardController.current
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -935,6 +963,18 @@ private fun MessagesViewComposerBottomSheetContents(
                 if (verificationViolation != null) {
                     DisabledComposerView(modifier = Modifier.fillMaxWidth())
                 } else {
+                    if (gifPickerState != null) {
+                        pendingGif?.let { gif ->
+                            GifComposerPreview(
+                                gif = gif,
+                                onRemove = { pendingGif = null },
+                                onSend = {
+                                    pendingGif = null
+                                    gifPickerState.eventSink(GifPickerEvents.SendGif(gif))
+                                },
+                            )
+                        }
+                    }
                     MessageComposerView(
                         state = state.composerState,
                         voiceMessageState = state.voiceMessageComposerState,
@@ -957,6 +997,9 @@ private fun MessagesViewComposerBottomSheetContents(
                             }
                         },
                         isMediaPanelOpen = mediaPanel.isVisible,
+                        inlineImages = draftEmojiImages,
+                        onUserTextInserted = closeEmojiPanel,
+                        onTextSent = closeEmojiPanel,
                         // Правка форка: запись кружочка жестами, как в Telegram.
                         // Держишь — пишется, отпустил — улетело, свайп вверх фиксирует,
                         // свайп влево отменяет.
@@ -975,19 +1018,35 @@ private fun MessagesViewComposerBottomSheetContents(
                 }
                 TgMediaPanel(
                     controller = mediaPanel,
-                    onBackspace = { markdownState?.deleteBeforeCursor() },
+                    onBackspace = { markdownState?.deleteBeforeCursor(draftEmojiImages.keys) },
                     emojiContent = { modifier ->
+                        val customSections = stickerPickerState?.emojiPacks.orEmpty().map { pack ->
+                            EmojiKeyboardSection(pack.displayName.orEmpty(), pack.emoticons.map { image ->
+                                EmojiKeyboardItem("${image.bestDescription} ${image.shortcode}", onSelect = {
+                                    markdownState?.insertAtCursor(customEmojiToken(image.shortcode))
+                                }) { imageModifier ->
+                                    StickerImage(image, imageModifier)
+                                }
+                            })
+                        }
                         emojiKeyboard?.invoke(
                             modifier,
                             { emoji -> markdownState?.insertAtCursor(emoji) },
                             { focused -> mediaPanel.isSearchFocused = focused },
+                            customSections,
+                            stickerPickerState?.let { picker -> { picker.eventSink(StickerPickerEvents.ShowEmojiImport) } },
                         )
                     },
                     gifContent = gifPickerState?.let { gifState ->
                         @Composable { modifier ->
                             GifPickerView(
                                 state = gifState,
-                                onGifClick = { gif -> gifState.eventSink(GifPickerEvents.SendGif(gif)) },
+                                onGifClick = { gif ->
+                                    pendingGif = gif
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    mediaPanel.close()
+                                },
                                 modifier = modifier,
                                 fillHeight = true,
                                 onSearchFocusChange = { mediaPanel.isSearchFocused = it },
@@ -1000,6 +1059,7 @@ private fun MessagesViewComposerBottomSheetContents(
                                 state = stickerState,
                                 onStickerClick = { image -> stickerState.eventSink(StickerPickerEvents.SendSticker(image)) },
                                 modifier = modifier,
+                                onSearchFocusChange = { mediaPanel.isSearchFocused = it },
                             )
                         }
                     },
@@ -1019,6 +1079,31 @@ private fun MessagesViewComposerBottomSheetContents(
         else -> {
             CantSendMessageBanner(Modifier.padding(contentPadding))
         }
+    }
+}
+
+@Composable
+private fun GifComposerPreview(gif: Gif, onRemove: () -> Unit, onSend: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .background(ElementTheme.colors.bgCanvasDefault, RoundedCornerShape(14.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model = gif.previewUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)),
+        )
+        Text(gif.description.ifBlank { "GIF" }, Modifier.weight(1f), maxLines = 1)
+        IconButton(onClick = onRemove) {
+            Icon(CompoundIcons.Close(), stringResource(R.string.larpgram_media_panel_remove_gif))
+        }
+        TextButton(text = stringResource(R.string.larpgram_media_panel_send_gif), onClick = onSend)
     }
 }
 
@@ -1075,7 +1160,7 @@ internal fun TgMessagesViewPreview(@PreviewParameter(MessagesStatePreviewParam::
         forceJumpToBottomVisibility = true,
         knockRequestsBannerView = {},
         customReactionBottomSheet = {},
-        emojiPickerRenderer = NoOpEmojiPickerRenderer,
+        emojiKeyboardRenderer = NoOpEmojiKeyboardRenderer,
         onThreadsListClick = {},
     )
 }
@@ -1134,6 +1219,6 @@ internal fun TgMessagesViewA11yPreview() = ElementPreview {
         forceJumpToBottomVisibility = true,
         knockRequestsBannerView = {},
         customReactionBottomSheet = {},
-        emojiPickerRenderer = NoOpEmojiPickerRenderer,
+        emojiKeyboardRenderer = NoOpEmojiKeyboardRenderer,
     )
 }

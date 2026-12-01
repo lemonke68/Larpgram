@@ -14,11 +14,15 @@ import io.element.android.emojibasebindings.Emoji
 
 /**
  * Правка форка: клавиатура эмодзи как в Telegram — панель на месте экранной клавиатуры. Одна
- * вертикальная лента с разделами по категориям (недавние первыми) и ряд значков категорий
- * сверху, который следует за прокруткой.
+ * вертикальная лента с разделами по категориям (недавние первыми) и ряд импортированных
+ * наборов сверху.
  *
  * Данные — то же [EmojiPickerState], что у пикера реакций.
  */
+data class EmojiKeyboardItem(val searchText: String, val onSelect: () -> Unit, val content: @Composable (Modifier) -> Unit)
+
+data class EmojiKeyboardSection(val name: String, val items: List<EmojiKeyboardItem>)
+
 @Immutable
 interface EmojiKeyboardRenderer {
     @Composable
@@ -27,6 +31,8 @@ interface EmojiKeyboardRenderer {
         onSelectEmoji: (Emoji) -> Unit,
         onSearchFocusChange: (Boolean) -> Unit,
         modifier: Modifier = Modifier,
+        customSections: List<EmojiKeyboardSection> = emptyList(),
+        onImportPack: (() -> Unit)? = null,
     )
 }
 
@@ -37,5 +43,7 @@ object NoOpEmojiKeyboardRenderer : EmojiKeyboardRenderer {
         onSelectEmoji: (Emoji) -> Unit,
         onSearchFocusChange: (Boolean) -> Unit,
         modifier: Modifier,
+        customSections: List<EmojiKeyboardSection>,
+        onImportPack: (() -> Unit)?,
     ) = Unit
 }

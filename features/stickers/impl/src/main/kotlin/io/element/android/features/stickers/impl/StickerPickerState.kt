@@ -8,6 +8,7 @@
 
 package io.element.android.features.stickers.impl
 
+import io.element.android.features.stickers.impl.import.TelegramPackKind
 import io.element.android.libraries.imagepacks.api.ImagePack
 import io.element.android.libraries.imagepacks.api.ImagePackImage
 import kotlinx.collections.immutable.ImmutableList
@@ -27,6 +28,9 @@ data class StickerPickerState(
     val sendError: StickerSendError?,
     val eventSink: (StickerPickerEvents) -> Unit,
     val recentStickers: ImmutableList<ImagePackImage> = persistentListOf(),
+    val favoriteStickers: ImmutableList<ImagePackImage> = persistentListOf(),
+    val emojiPacks: ImmutableList<ImagePack> = persistentListOf(),
+    val importKind: TelegramPackKind = TelegramPackKind.Sticker,
 ) {
     /** Стикеры выбранного пака, пустой список если паков нет. */
     val visibleStickers: List<ImagePackImage>
@@ -84,6 +88,7 @@ sealed interface StickerSendError {
 sealed interface StickerPickerEvents {
     /** Открыть окно добавления пака. */
     data object ShowImport : StickerPickerEvents
+    data object ShowEmojiImport : StickerPickerEvents
 
     /** Закрыть окно добавления. */
     data object DismissImport : StickerPickerEvents
@@ -96,9 +101,11 @@ sealed interface StickerPickerEvents {
 
     /** Пользователь выбрал стикер: отправляем его в текущую комнату. */
     data class SendSticker(val image: ImagePackImage) : StickerPickerEvents
+    data class ToggleFavorite(val url: String) : StickerPickerEvents
 
     /** Перечитать паки: например, после импорта нового. */
     data object Refresh : StickerPickerEvents
+    data object SyncTelegram : StickerPickerEvents
 
     /** Закрыть сообщение о неудачной отправке. */
     data object DismissSendError : StickerPickerEvents

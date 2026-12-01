@@ -9,6 +9,7 @@
 
 package io.element.android.libraries.textcomposer
 
+import android.graphics.drawable.Drawable
 import android.content.res.Configuration
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -144,6 +145,8 @@ fun TgTextComposer(
     circleRecordGestures: CircleRecordGestures? = null,
     // Правка форка: открыта панель эмодзи Telegram (вместо клавиатуры).
     isMediaPanelOpen: Boolean = false,
+    inlineImages: Map<String, Drawable?> = emptyMap(),
+    onUserTextInserted: () -> Unit = {},
 ) {
     val markdown = when (state) {
         is TextEditorState.Markdown -> state.state.text.value()
@@ -242,6 +245,8 @@ fun TgTextComposer(
                         onReceiveSuggestion = onReceiveSuggestion,
                         richTextEditorStyle = style,
                         onSelectRichContent = onSelectRichContent,
+                        inlineImages = inlineImages,
+                        onUserTextInserted = onUserTextInserted,
                     )
                 }
             }

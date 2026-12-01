@@ -94,4 +94,7 @@
     <string name="larpgram_action_save_to_music">Сохранить в Музыку</string>
     <string name="larpgram_saved_to_music">Сохранено в Музыка/Larpgram</string>
     <string name="larpgram_save_to_music_failed">Не удалось сохранить трек</string>
+    <string name="larpgram_media_panel_search">Перейти к поиску</string>
+    <string name="larpgram_media_panel_remove_gif">Убрать GIF</string>
+    <string name="larpgram_media_panel_send_gif">Отправить GIF</string>
 </resources>

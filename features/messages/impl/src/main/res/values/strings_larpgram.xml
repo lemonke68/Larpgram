@@ -92,4 +92,7 @@
     <string name="larpgram_action_save_to_music">Save to Music</string>
     <string name="larpgram_saved_to_music">Saved to Music/Larpgram</string>
     <string name="larpgram_save_to_music_failed">Could not save the track</string>
+    <string name="larpgram_media_panel_search">Focus media search</string>
+    <string name="larpgram_media_panel_remove_gif">Remove GIF</string>
+    <string name="larpgram_media_panel_send_gif">Send GIF</string>
 </resources>

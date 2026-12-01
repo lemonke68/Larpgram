@@ -8,4 +8,8 @@
     <string name="larpgram_gifs_recent_empty">GIFs you send will show up here</string>
     <string name="larpgram_gifs_nothing_found">Nothing found</string>
     <string name="larpgram_gifs_recent">Recent</string>
+    <string name="larpgram_gifs_happy">Happy</string>
+    <string name="larpgram_gifs_love">Cute</string>
+    <string name="larpgram_gifs_surprise">Surprised</string>
+    <string name="larpgram_gifs_results">Results</string>
 </resources>

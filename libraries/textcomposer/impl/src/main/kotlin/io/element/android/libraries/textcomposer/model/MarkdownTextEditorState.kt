@@ -107,7 +107,7 @@ class MarkdownTextEditorState(
      * Правка форка: кнопка «стереть» панели эмодзи. Стирает выделение или один символ перед
      * курсором целиком, вместе с составными эмодзи (флаги, семьи, оттенки кожи).
      */
-    fun deleteBeforeCursor() {
+    fun deleteBeforeCursor(wholeTokens: Set<String> = emptySet()) {
         val current = SpannableStringBuilder(text.value())
         val start = minOf(selection.first, selection.last).coerceIn(0, current.length)
         val end = maxOf(selection.first, selection.last).coerceIn(start, current.length)
@@ -116,8 +116,14 @@ class MarkdownTextEditorState(
         } else {
             if (start == 0) return
             val iterator = BreakIterator.getCharacterInstance()
-            iterator.setText(current.toString())
-            iterator.preceding(start).takeIf { it != BreakIterator.DONE } ?: (start - 1)
+            val prefix = current.subSequence(0, start)
+            val token = wholeTokens.firstOrNull { prefix.endsWith(it) }
+            if (token != null) {
+                start - token.length
+            } else {
+                iterator.setText(current.toString())
+                iterator.preceding(start).takeIf { it != BreakIterator.DONE } ?: (start - 1)
+            }
         }
         current.delete(deleteFrom, end)
         text.update(current, true)

@@ -29,6 +29,23 @@ class RecentStickersStore(
 ) {
     private val key = stringPreferencesKey(client.sessionId.value)
 
+    private val favoritesKey = stringPreferencesKey("favorites:${client.sessionId.value}")
+
+    suspend fun getFavorites(): List<String> = try {
+        decode(context.recentStickersDataStore.data.first()[favoritesKey])
+    } catch (error: IOException) {
+        Timber.w(error, "Failed to read favorite stickers")
+        emptyList()
+    }
+
+    suspend fun toggleFavorite(url: String) {
+        context.recentStickersDataStore.edit { prefs ->
+            val previous = decode(prefs[favoritesKey])
+            val updated = if (url in previous) previous.filterNot { it == url } else (listOf(url) + previous).take(100)
+            prefs[favoritesKey] = Json.encodeToString(updated)
+        }
+    }
+
     suspend fun getRecent(): List<String> = try {
         decode(context.recentStickersDataStore.data.first()[key])
     } catch (error: IOException) {

@@ -22,9 +22,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import io.element.android.emojibasebindings.Emoji
 import io.element.android.features.messages.impl.timeline.a11y.a11yReactionAction
+import io.element.android.features.stickers.impl.PackEmojiPanel
 import io.element.android.libraries.designsystem.theme.components.ModalBottomSheet
 import io.element.android.libraries.designsystem.theme.components.hide
 import io.element.android.libraries.emoji.api.picker.EmojiPickerRenderer
+import io.element.android.libraries.imagepacks.api.ImagePack
 import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransactionId
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -34,6 +36,8 @@ fun CustomReactionBottomSheet(
     onSelectEmoji: (EventOrTransactionId, Emoji) -> Unit,
     emojiPickerRenderer: EmojiPickerRenderer,
     modifier: Modifier = Modifier,
+    emojiPacks: List<ImagePack> = emptyList(),
+    onSelectEmote: (EventOrTransactionId, String) -> Unit = { _, _ -> },
 ) {
     val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
     val coroutineScope = rememberCoroutineScope()
@@ -60,15 +64,26 @@ fun CustomReactionBottomSheet(
                 scrollable = false,
             ) {
                 ExpandSheetWhenImeIsVisible(sheetState)
-                emojiPickerRenderer.Render(
-                    state = state.target.emojiPickerState,
-                    onSelectEmoji = ::onEmojiSelectedDismiss,
-                    selectedEmojis = state.selectedEmoji,
-                    modifier = Modifier.fillMaxSize(),
-                    contentDescription = { emoji, isSelected ->
-                        a11yReactionAction(emoji = emoji.unicode, userAlreadyReacted = isSelected)
+                PackEmojiPanel(
+                    packs = emojiPacks,
+                    onSelect = { image ->
+                        sheetState.hide(coroutineScope) {
+                            onDismiss()
+                            onSelectEmote(state.target.event.eventOrTransactionId, image.url)
+                        }
                     },
-                )
+                    modifier = Modifier.fillMaxSize(),
+                ) { pickerModifier ->
+                    emojiPickerRenderer.Render(
+                        state = state.target.emojiPickerState,
+                        onSelectEmoji = ::onEmojiSelectedDismiss,
+                        selectedEmojis = state.selectedEmoji,
+                        modifier = pickerModifier,
+                        contentDescription = { emoji, isSelected ->
+                            a11yReactionAction(emoji = emoji.unicode, userAlreadyReacted = isSelected)
+                        },
+                    )
+                }
             }
         }
     }

@@ -385,13 +385,16 @@ class MessagesNode(
                             state.eventSink(MessagesEvent.ToggleReaction(emoji.unicode, uniqueId))
                         },
                         emojiPickerRenderer = emojiPickerRenderer,
+                        emojiPacks = state.tg.stickerPickerState?.emojiPacks.orEmpty(),
+                        onSelectEmote = { uniqueId, url ->
+                            state.eventSink(MessagesEvent.ToggleReaction(url, uniqueId))
+                        },
                     )
                 },
-                // Правка форка (фаза 3): тот же рендерер для инлайн-пикера в привязанном оверлее.
-                emojiPickerRenderer = emojiPickerRenderer,
+                emojiKeyboardRenderer = emojiKeyboardRenderer,
                 dmPresence = userPresenceFetcher.rememberPresence(state.tg.dmUserId),
                 musicMiniPlayer = { musicModifier -> musicPlayerUi.NowPlayingBar(musicModifier) },
-                emojiKeyboard = { keyboardModifier, onEmoji, onSearchFocusChange ->
+                emojiKeyboard = { keyboardModifier, onEmoji, onSearchFocusChange, customSections, onImportPack ->
                     val emojiKeyboardState = emojiKeyboardPresenter.present()
                     emojiKeyboardRenderer.Render(
                         state = emojiKeyboardState,
@@ -401,6 +404,8 @@ class MessagesNode(
                             sessionCoroutineScope.launch { addRecentEmoji(emoji.unicode) }
                         },
                         modifier = keyboardModifier,
+                        customSections = customSections,
+                        onImportPack = onImportPack,
                     )
                 },
                 onThreadsListClick = callback::navigateToThreadsList,

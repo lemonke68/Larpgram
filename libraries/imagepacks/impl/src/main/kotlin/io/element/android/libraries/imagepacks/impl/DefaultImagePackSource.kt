@@ -137,6 +137,37 @@ class DefaultImagePackSource(
             .also { if (it) pendingSavedChanges[pack.id] = pack }
     }
 
+    override suspend fun mergeImportedPack(pack: ImagePack, onlyIfSaved: Boolean): Boolean = savedMutex.withLock {
+        if (pack.id !is ImagePackId.Saved) return@withLock false
+        val current = readSavedFromServer() ?: return@withLock false
+        val existing = current.firstOrNull { it.id == pack.id }
+        if (existing == null && onlyIfSaved) return@withLock true
+        val previousImages = existing?.images.orEmpty()
+        val known = previousImages.mapTo(mutableSetOf()) { it.shortcode }
+        val merged = pack.copy(images = previousImages + pack.images.filter { known.add(it.shortcode) })
+        if (merged == existing) return@withLock true
+        val updated = if (existing == null) current + merged else current.map { if (it.id == pack.id) merged else it }
+        writeSaved(updated).also { if (it) pendingSavedChanges[pack.id] = merged }
+    }
+
+    private suspend fun readSavedFromServer(): List<ImagePack>? = withContext(coroutineDispatchers.io) {
+        val token = matrixClient.getAccessToken().getOrNull() ?: return@withContext null
+        val request = Request.Builder()
+            .url(matrixClient.homeserverUrl.trimEnd('/') +
+                "/_matrix/client/v3/user/${matrixClient.sessionId.value.encode()}/account_data/${ImagePackEventTypes.SAVED_PACKS}")
+            .header("Authorization", "Bearer $token")
+            .build()
+        runCatchingExceptions {
+            okHttpClient.newCall(request).execute().use { response ->
+                when {
+                    response.code == 404 -> emptyList()
+                    response.isSuccessful -> response.body?.string()?.let { parser.parseSavedPacks(it, strict = true) }
+                    else -> null
+                }
+            }
+        }.getOrNull()
+    }
+
     override suspend fun removeSavedPack(slug: String): Boolean = savedMutex.withLock {
         val current = readSavedForMutation() ?: return@withLock false
         val updated = current.filterNot { (it.id as? ImagePackId.Saved)?.slug == slug }

@@ -41,6 +41,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.RedactedConte
 import io.element.android.libraries.matrix.api.timeline.item.event.RoomMembershipContent
 import io.element.android.libraries.matrix.api.timeline.item.event.StateContent
 import io.element.android.libraries.matrix.api.timeline.item.event.StickerContent
+import io.element.android.libraries.matrix.api.timeline.item.event.TextMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.UnableToDecryptContent
 import io.element.android.libraries.matrix.api.timeline.item.event.UnknownContent
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisambiguatedDisplayName
@@ -65,6 +66,14 @@ class TimelineItemContentFactory(
     private val stringProvider: StringProvider,
 ) {
     suspend fun create(eventTimelineItem: EventTimelineItem, roomMembers: List<RoomMember>): TimelineItemEventContent {
+        val message = eventTimelineItem.content as? MessageContent
+        val formatted = (message?.type as? TextMessageType)?.formatted
+        val originalEventJson = if (formatted?.body?.contains("<img", ignoreCase = true) == true) {
+            val debugInfo = eventTimelineItem.timelineItemDebugInfoProvider()
+            if (message?.isEdited == true) debugInfo.latestEditedJson else debugInfo.originalJson
+        } else {
+            null
+        }
         return create(
             itemContent = eventTimelineItem.content,
             eventId = eventTimelineItem.eventId,
@@ -72,6 +81,7 @@ class TimelineItemContentFactory(
             sender = eventTimelineItem.sender,
             senderProfile = eventTimelineItem.senderProfile,
             roomMembers = roomMembers,
+            originalEventJson = originalEventJson,
         )
     }
 
@@ -82,6 +92,7 @@ class TimelineItemContentFactory(
         sender: UserId,
         senderProfile: ProfileDetails,
         roomMembers: List<RoomMember> = emptyList(),
+        originalEventJson: String? = null,
     ): TimelineItemEventContent {
         val isOutgoing = sessionId == sender
         return when (itemContent) {
@@ -93,6 +104,7 @@ class TimelineItemContentFactory(
                     senderProfile = senderProfile,
                     content = itemContent,
                     eventId = eventId,
+                    originalEventJson = originalEventJson,
                 )
             }
             is ProfileChangeContent -> {

@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.features.stickers.impl.import.ImportResult
 import io.element.android.features.stickers.impl.import.StickerPackImporter
+import io.element.android.features.stickers.impl.import.TelegramPackKind
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.channelcomments.ChannelPostMirror
 import io.element.android.libraries.core.extensions.runCatchingExceptions
@@ -47,23 +48,27 @@ class DefaultStickerPickerPresenter(
     override fun present(): StickerPickerState {
         val coroutineScope = rememberCoroutineScope()
         var packs by remember { mutableStateOf<ImmutableList<ImagePack>>(persistentListOf()) }
+        var emojiPacks by remember { mutableStateOf<ImmutableList<ImagePack>>(persistentListOf()) }
+        var favoriteUrls by remember { mutableStateOf<List<String>>(emptyList()) }
         var recentUrls by remember { mutableStateOf<List<String>>(emptyList()) }
         var selectedPackIndex by remember { mutableIntStateOf(0) }
         var isLoading by remember { mutableStateOf(true) }
         var importState by remember { mutableStateOf<ImportState>(ImportState.Hidden) }
+        var importKind by remember { mutableStateOf(TelegramPackKind.Sticker) }
         var sendError by remember { mutableStateOf<StickerSendError?>(null) }
 
-        suspend fun load() {
-            isLoading = true
+        suspend fun load(showLoading: Boolean = true) {
+            if (showLoading) isLoading = true
             recentUrls = recentStickersStore.getRecent()
+            favoriteUrls = recentStickersStore.getFavorites()
             // Saved/user packs are usable before slow room-state requests finish.
-            packs = (imagePackSource.getSavedPacks() + imagePackSource.getUserPacks())
-                .filter { it.stickers.isNotEmpty() }
-                .toImmutableList()
+            val own = imagePackSource.getSavedPacks() + imagePackSource.getUserPacks()
+            packs = own.filter { it.stickers.isNotEmpty() }.toImmutableList()
+            emojiPacks = own.filter { it.emoticons.isNotEmpty() }.toImmutableList()
             // Паки без стикеров в пикере не нужны: они могут состоять из одних эмодзи.
-            packs = imagePackSource.getAllPacks()
-                .filter { it.stickers.isNotEmpty() }
-                .toImmutableList()
+            val all = imagePackSource.getAllPacks()
+            packs = all.filter { it.stickers.isNotEmpty() }.toImmutableList()
+            emojiPacks = all.filter { it.emoticons.isNotEmpty() }.toImmutableList()
             // Пак мог исчезнуть, пока пикер был открыт, поэтому вкладку держим в границах.
             selectedPackIndex = selectedPackIndex.coerceIn(0, (packs.size - 1).coerceAtLeast(0))
             isLoading = false
@@ -121,11 +126,20 @@ class DefaultStickerPickerPresenter(
                         sendError = error.toStickerSendError()
                     }
                 }
-                StickerPickerEvents.ShowImport -> importState = ImportState.Asking
+                is StickerPickerEvents.ToggleFavorite -> coroutineScope.launch {
+                    runCatchingExceptions {
+                        recentStickersStore.toggleFavorite(event.url)
+                        favoriteUrls = recentStickersStore.getFavorites()
+                    }.onFailure { Timber.w(it, "Failed to update favorite stickers") }
+                }
+                StickerPickerEvents.ShowImport, StickerPickerEvents.ShowEmojiImport -> {
+                    importKind = if (event == StickerPickerEvents.ShowImport) TelegramPackKind.Sticker else TelegramPackKind.Emoji
+                    importState = ImportState.Asking
+                }
                 StickerPickerEvents.DismissImport -> importState = ImportState.Hidden
                 is StickerPickerEvents.ImportPack -> coroutineScope.launch {
                     importState = ImportState.InProgress
-                    importState = when (val result = importer.import(event.packName)) {
+                    importState = when (val result = importer.import(event.packName, importKind)) {
                         is ImportResult.Success -> {
                             // Пак записан в account data, но getAccountData сразу после setAccountData
                             // может ещё отдавать старый кэш — из-за этого load() не видел свежий пак до
@@ -139,7 +153,10 @@ class DefaultStickerPickerPresenter(
                                     (packs + pack).toImmutableList()
                                 }
                             }
-                            selectedPackIndex = packs.indexOfFirst { it.id == pack.id }.coerceAtLeast(0)
+                            if (pack.emoticons.isNotEmpty()) {
+                                emojiPacks = (emojiPacks.filterNot { it.id == pack.id } + pack).toImmutableList()
+                            }
+                            packs.indexOfFirst { it.id == pack.id }.takeIf { it >= 0 }?.let { selectedPackIndex = it }
                             ImportState.Done(
                                 packName = pack.displayName.orEmpty(),
                                 skipped = result.skipped,
@@ -151,6 +168,10 @@ class DefaultStickerPickerPresenter(
                     }
                 }
                 StickerPickerEvents.Refresh -> coroutineScope.launch { load() }
+                StickerPickerEvents.SyncTelegram -> coroutineScope.launch {
+                    importer.refreshSavedPacks()
+                    load(showLoading = false)
+                }
                 StickerPickerEvents.DismissSendError -> sendError = null
             }
         }
@@ -168,6 +189,9 @@ class DefaultStickerPickerPresenter(
             sendError = sendError,
             eventSink = ::handleEvent,
             recentStickers = recentStickers,
+            favoriteStickers = favoriteUrls.mapNotNull { url -> packs.firstNotNullOfOrNull { pack -> pack.stickers.find { it.url == url } } }.toImmutableList(),
+            emojiPacks = emojiPacks,
+            importKind = importKind,
         )
     }
 }

@@ -6,4 +6,8 @@
     <string name="larpgram_gifs_recent_empty">Тут появятся отправленные гифки</string>
     <string name="larpgram_gifs_nothing_found">Ничего не нашлось</string>
     <string name="larpgram_gifs_recent">Недавние</string>
+    <string name="larpgram_gifs_happy">Смех и радость</string>
+    <string name="larpgram_gifs_love">Милое</string>
+    <string name="larpgram_gifs_surprise">Удивление</string>
+    <string name="larpgram_gifs_results">Результаты</string>
 </resources>

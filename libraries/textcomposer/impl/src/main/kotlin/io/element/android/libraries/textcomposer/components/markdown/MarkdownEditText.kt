@@ -21,7 +21,10 @@ internal class MarkdownEditText(
 
     var onEnterKeyListener: (() -> Boolean)? = null
 
-    private var isModifyingText = false
+    var onUserTextInserted: () -> Unit = {}
+
+    var isModifyingText = false
+        private set
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_ENTER &&

@@ -11,6 +11,7 @@ package io.element.android.features.stickers.impl.import
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
+import dev.zacsweers.metro.SingleIn
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.imagepacks.api.ImagePackSource
@@ -24,6 +25,7 @@ import okhttp3.OkHttpClient
 @ContributesTo(SessionScope::class)
 object StickerImportModule {
     @Provides
+    @SingleIn(SessionScope::class)
     fun providesStickerPackImporter(
         okHttpClient: OkHttpClient,
         coroutineDispatchers: CoroutineDispatchers,

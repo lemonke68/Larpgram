@@ -85,6 +85,7 @@ dependencies {
     implementation(platform(libs.network.okhttp.bom))
     implementation(libs.network.okhttp)
     implementation(libs.jsoup)
+    implementation(libs.commonmark)
     implementation(libs.androidx.constraintlayout.compose)
     implementation(libs.androidx.exifinterface)
     implementation(libs.androidx.media3.exoplayer)

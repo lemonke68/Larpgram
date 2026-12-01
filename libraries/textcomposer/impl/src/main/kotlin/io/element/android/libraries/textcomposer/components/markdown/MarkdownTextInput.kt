@@ -11,6 +11,7 @@ package io.element.android.libraries.textcomposer.components.markdown
 import android.content.ClipData
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.text.Editable
 import android.text.InputType
@@ -55,6 +56,8 @@ fun MarkdownTextInput(
     onReceiveSuggestion: (Suggestion?) -> Unit,
     richTextEditorStyle: RichTextEditorStyle,
     onSelectRichContent: ((Uri) -> Unit)?,
+    inlineImages: Map<String, Drawable?> = emptyMap(),
+    onUserTextInserted: () -> Unit = {},
 ) {
     // Copied from io.element.android.wysiwyg.internal.utils.UriContentListener
     class ReceiveUriContentListener(
@@ -104,7 +107,9 @@ fun MarkdownTextInput(
                 setOnFocusChangeListener { _, hasFocus ->
                     state.hasFocus = hasFocus
                 }
-                addTextChangedListener { editable ->
+                addTextChangedListener(onTextChanged = { _, _, _, count ->
+                    if (count > 0 && !isModifyingText) onUserTextInserted()
+                }, afterTextChanged = { editable ->
                     onTyping(!editable.isNullOrEmpty())
                     if (state.lineCount != lineCount) {
                         post { bringPointIntoView(selectionStart) }
@@ -114,7 +119,7 @@ fun MarkdownTextInput(
 
                     state.currentSuggestion = editable?.checkSuggestionNeeded()
                     onReceiveSuggestion(state.currentSuggestion)
-                }
+                })
                 onSelectionChangeListener = { selStart, selEnd ->
                     state.selection = selStart..selEnd
                     state.currentSuggestion = editableText.checkSuggestionNeeded()
@@ -132,6 +137,7 @@ fun MarkdownTextInput(
         },
         update = { editText ->
             editText.contentDescription = placeholder
+            editText.onUserTextInserted = onUserTextInserted
             // Правка форка: поле не пересоздаётся при смене режима (TG-пилюля и для подписи),
             // поэтому подсказку обновляем здесь, а не только при создании.
             if (editText.hint?.toString() != placeholder) editText.hint = placeholder
@@ -146,6 +152,7 @@ fun MarkdownTextInput(
                 editText.updateEditableText(text)
                 state.text.update(editText.editableText, false)
             }
+            editText.editableText.updateInlineImages(inlineImages)
             val newSelectionStart = state.selection.first
             val newSelectionEnd = state.selection.last
             val currentTextRange = 0..editText.editableText.length
@@ -182,7 +189,9 @@ private fun Editable.checkSuggestionNeeded(): Suggestion? {
     val firstChar = this[startOfWord]
 
     // If a mention span already exists we don't need suggestions
-    if (getSpans<MentionSpan>(startOfWord, startOfWord + 1).isNotEmpty()) return null
+    if (getSpans<MentionSpan>(startOfWord, startOfWord + 1).isNotEmpty() ||
+        getSpans<InlineDraftImage>(startOfWord, startOfWord + 1).isNotEmpty()
+    ) return null
 
     return if (firstChar in listOf('@', '#', '/', ':')) {
         var endOfWord = end

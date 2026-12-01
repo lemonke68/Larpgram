@@ -73,6 +73,9 @@ interface ImagePackSource {
      */
     suspend fun savePack(pack: ImagePack): Boolean
 
+    /** Adds missing files while preserving existing media URLs and concurrent pack removals. */
+    suspend fun mergeImportedPack(pack: ImagePack, onlyIfSaved: Boolean): Boolean
+
     /** Удаляет сохранённый пак. */
     suspend fun removeSavedPack(slug: String): Boolean
 

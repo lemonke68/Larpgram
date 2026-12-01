@@ -100,10 +100,11 @@ fun StickerPackSheet(
 
     LaunchedEffect(originalJson, stickerUrl) {
         loading = true
-        // 1) вшитый дескриптор пака.
         val fromDescriptor = packDescriptorFromEvent(originalJson)?.let { imagePackSource.parsePackDescriptor(it) }
-        // 2) фолбэк: пак пользователя, содержащий этот стикер по mxc-ссылке.
-        val resolved = fromDescriptor ?: stickerUrl?.let { url ->
+        val saved = fromDescriptor?.let { descriptor ->
+            imagePackSource.getSavedPacks().firstOrNull { it.id == descriptor.id }
+        }
+        val resolved = saved ?: fromDescriptor ?: stickerUrl?.let { url ->
             imagePackSource.getAllPacks().firstOrNull { p -> p.stickers.any { it.url == url } }
         }
         pack = resolved

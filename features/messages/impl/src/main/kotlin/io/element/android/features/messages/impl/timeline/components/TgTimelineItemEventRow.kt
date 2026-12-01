@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -284,7 +286,29 @@ fun TgTimelineItemEventRow(
             val swipeThresholdPx = 40.dp.toPx()
             val thresholdCrossed = abs(offset) > swipeThresholdPx
             SwipeSensitivity(3f) {
-                Box(Modifier.fillMaxWidth()) {
+                val reply by rememberUpdatedState(onSwipeToReply)
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .draggable(
+                            orientation = Orientation.Horizontal,
+                            enabled = !state.isResettingOnRelease,
+                            onDragStopped = {
+                                coroutineScope.launch {
+                                    if (thresholdCrossed) reply()
+                                    state.resetOffset()
+                                }
+                            },
+                            state = state.draggableState,
+                        )
+                ) {
+                    if (!isTalkbackActive()) {
+                        Box(
+                            Modifier.matchParentSize().pointerInput(event.id) {
+                                detectTapGestures(onDoubleTap = { reply() })
+                            }
+                        )
+                    }
                     Row(modifier = Modifier.matchParentSize()) {
                         Spacer(modifier = Modifier.weight(1f))
                         ReplySwipeIndicator({ -offset / 120 }, fromEnd = true)
@@ -303,21 +327,8 @@ fun TgTimelineItemEventRow(
                         onReactionClick = { emoji -> onReactionClick(emoji, event) },
                         onReactionLongClick = { emoji -> onReactionLongClick(emoji, event) },
                         onMoreReactionsClick = { onMoreReactionsClick(event) },
-                        modifier = Modifier
-                            .absoluteOffset { IntOffset(x = offset.roundToInt(), y = 0) }
-                            .draggable(
-                                orientation = Orientation.Horizontal,
-                                enabled = !state.isResettingOnRelease,
-                                onDragStopped = {
-                                    coroutineScope.launch {
-                                        if (thresholdCrossed) {
-                                            onSwipeToReply()
-                                        }
-                                        state.resetOffset()
-                                    }
-                                },
-                                state = state.draggableState,
-                            ),
+                        onDoubleClick = onSwipeToReply,
+                        modifier = Modifier.absoluteOffset { IntOffset(x = offset.roundToInt(), y = 0) },
                         eventSink = eventSink,
                         eventContentView = eventContentView,
                     )
@@ -503,6 +514,7 @@ private fun TimelineItemEventRowContent(
     onReactionLongClick: (emoji: String) -> Unit,
     onMoreReactionsClick: (event: TimelineItem.Event) -> Unit,
     eventSink: (TimelineEvent.TimelineItemEvent) -> Unit,
+    onDoubleClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     eventContentView: @Composable (Modifier, (ContentAvoidingLayoutData) -> Unit) -> Unit,
 ) {
@@ -617,6 +629,7 @@ private fun TimelineItemEventRowContent(
             interactionSource = interactionSource,
             onClick = onContentClick,
             onLongClick = onLongClick,
+            onDoubleClick = onDoubleClick,
             customBackgroundColor = dangerousContentBubbleColor,
             borderColor = borderColor,
             // Правка форка: стикеры, гифки и кружочки рисуются прямо на обоях, без подложки.

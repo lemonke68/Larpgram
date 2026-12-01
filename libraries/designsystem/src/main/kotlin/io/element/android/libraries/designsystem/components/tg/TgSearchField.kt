@@ -17,9 +17,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -29,6 +32,8 @@ import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.ui.strings.CommonStrings
 
+val LocalTgSearchFocusRequester = staticCompositionLocalOf<FocusRequester?> { null }
+
 @Composable
 fun TgSearchField(
     value: String,
@@ -36,10 +41,11 @@ fun TgSearchField(
     placeholder: String,
     modifier: Modifier = Modifier,
 ) {
+    val requester = LocalTgSearchFocusRequester.current
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier
+        modifier = modifier.then(requester?.let { Modifier.focusRequester(it) } ?: Modifier)
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(ElementTheme.colors.bgSubtleSecondary)

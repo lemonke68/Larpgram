@@ -42,33 +42,21 @@ class DefaultGifPickerPresenter(
         val coroutineScope = rememberCoroutineScope()
         var query by remember { mutableStateOf("") }
         var gifs by remember { mutableStateOf<ImmutableList<Gif>>(persistentListOf()) }
-        var isLoading by remember { mutableStateOf(true) }
+        var isLoading by remember { mutableStateOf(false) }
         var hasFailed by remember { mutableStateOf(false) }
         var retryCount by remember { mutableStateOf(0) }
-        var isShowingRecent by remember { mutableStateOf(false) }
+        var recentGifs by remember { mutableStateOf<ImmutableList<Gif>>(persistentListOf()) }
 
-        LaunchedEffect(query, retryCount) {
+        val searchTerm = query.trim()
+        LaunchedEffect(searchTerm, retryCount) {
+            if (searchTerm.isEmpty()) {
+                recentGifs = recentGifsStore.getRecent().toImmutableList()
+                return@LaunchedEffect
+            }
             isLoading = true
             hasFailed = false
-
-            // Пустой запрос: сначала показываем свои недавние. Это и привычнее (как
-            // сохранённые в Telegram), и не тратит квоту Giphy.
-            if (query.isBlank()) {
-                val recent = recentGifsStore.getRecent()
-                if (recent.isNotEmpty()) {
-                    gifs = recent.toImmutableList()
-                    isShowingRecent = true
-                    isLoading = false
-                    return@LaunchedEffect
-                }
-            }
-            isShowingRecent = false
-            // Пауза перед запросом: пока человек печатает, дёргать прокси на каждую букву
-            // незачем. Для пустого запроса ждать нечего, подборка грузится сразу.
-            if (query.isNotBlank()) {
-                delay(SEARCH_DEBOUNCE_MS)
-            }
-            repository.search(query)
+            delay(SEARCH_DEBOUNCE_MS)
+            repository.search(searchTerm)
                 .onSuccess {
                     gifs = it.gifs.toImmutableList()
                     hasFailed = false
@@ -82,18 +70,20 @@ class DefaultGifPickerPresenter(
 
         fun handleEvent(event: GifPickerEvents) {
             when (event) {
-                is GifPickerEvents.QueryChanged -> query = event.query
-                is GifPickerEvents.SendGif -> coroutineScope.launch {
-                    // Запоминаем сразу: даже если отправка не долетит, гифка человеку нужна.
-                    recentGifsStore.remember(event.gif)
-                    // Список недавних поменялся, иначе при следующем открытии он был бы старым.
-                    if (query.isBlank()) {
-                        gifs = recentGifsStore.getRecent().toImmutableList()
-                        isShowingRecent = gifs.isNotEmpty()
+                is GifPickerEvents.QueryChanged -> {
+                    if (event.query.trim() != searchTerm) {
+                        gifs = persistentListOf()
+                        isLoading = event.query.isNotBlank()
+                        hasFailed = false
                     }
+                    query = event.query
+                }
+                is GifPickerEvents.SendGif -> coroutineScope.launch {
                     val preIds = ChannelPostMirror.myPostIds(room, ChannelPostMirror::isMirrorableMessage)
                     sender.send(room, event.gif)
                         .onSuccess {
+                            recentGifsStore.remember(event.gif)
+                            recentGifs = recentGifsStore.getRecent().toImmutableList()
                             runCatchingExceptions {
                                 ChannelPostMirror.mirrorLastPost(room, matrixClient, preIds, matches = ChannelPostMirror::isMirrorableMessage)
                             }.onFailure { Timber.w(it, "не удалось зеркалить GIF в обсуждение") }
@@ -111,7 +101,7 @@ class DefaultGifPickerPresenter(
             gifs = gifs,
             isLoading = isLoading,
             hasFailed = hasFailed,
-            isShowingRecent = isShowingRecent,
+            recentGifs = if (searchTerm.isEmpty()) recentGifs else persistentListOf(),
             eventSink = ::handleEvent,
         )
     }

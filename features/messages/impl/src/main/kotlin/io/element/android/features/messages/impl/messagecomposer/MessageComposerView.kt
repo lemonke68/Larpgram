@@ -8,6 +8,7 @@
 
 package io.element.android.features.messages.impl.messagecomposer
 
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -42,10 +43,14 @@ internal fun MessageComposerView(
     // Правка форка: открыта панель эмодзи Telegram — кнопка слева показывает клавиатуру.
     isMediaPanelOpen: Boolean = false,
     circleRecordGestures: CircleRecordGestures? = null,
+    inlineImages: Map<String, Drawable?> = emptyMap(),
+    onUserTextInserted: () -> Unit = {},
+    onTextSent: () -> Unit = {},
 ) {
     val view = LocalView.current
     fun sendMessage() {
         state.eventSink(MessageComposerEvent.SendMessage)
+        onTextSent()
     }
 
     fun sendUri(uri: Uri) {
@@ -107,6 +112,8 @@ internal fun MessageComposerView(
         modifier = modifier,
         onStickerClick = onStickerClick,
         isMediaPanelOpen = isMediaPanelOpen,
+        inlineImages = inlineImages,
+        onUserTextInserted = onUserTextInserted,
         circleRecordGestures = circleRecordGestures,
         state = state.textEditorState,
         voiceMessageState = voiceMessageState.voiceMessageState,
