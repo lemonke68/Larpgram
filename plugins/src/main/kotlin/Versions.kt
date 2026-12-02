@@ -49,7 +49,7 @@ private const val versionMonth = 10
  * поле теперь двигает ТОЛЬКО versionCode — его сравнивает проверка обновлений, поэтому при
  * каждом релизе увеличивай на 1 (в пределах месяца; при смене месяца сбрасывается CalVer'ом).
  */
-private const val versionReleaseNumber = 3
+private const val versionReleaseNumber = 4
 
 /**
  * Правка форка: у Larpgram своя человекочитаемая версия (v0.x), а не CalVer апстрима.

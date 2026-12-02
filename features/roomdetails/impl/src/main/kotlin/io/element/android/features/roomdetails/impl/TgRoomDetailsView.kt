@@ -108,6 +108,7 @@ fun TgRoomDetailsView(
     invitePeople: () -> Unit,
     openAvatarPreview: (name: String, url: String) -> Unit,
     openAdminSettings: () -> Unit,
+    openChannelRoles: (() -> Unit)? = null,
     onJoinCallClick: (CallIntent) -> Unit,
     onKnockRequestsClick: () -> Unit,
     onSecurityAndPrivacyClick: () -> Unit,
@@ -216,6 +217,7 @@ fun TgRoomDetailsView(
                     invitePeople = invitePeople,
                     onKnockRequestsClick = onKnockRequestsClick,
                     openAdminSettings = openAdminSettings,
+                    openChannelRoles = openChannelRoles,
                     onSecurityAndPrivacyClick = onSecurityAndPrivacyClick,
                 )
             }
@@ -462,6 +464,7 @@ private fun LazyListScope.manageCard(
     invitePeople: () -> Unit,
     onKnockRequestsClick: () -> Unit,
     openAdminSettings: () -> Unit,
+    openChannelRoles: (() -> Unit)?,
     onSecurityAndPrivacyClick: () -> Unit,
 ) {
     if (state.roomType !is RoomDetailsType.Room) return
@@ -497,11 +500,11 @@ private fun LazyListScope.manageCard(
                     onClick = onKnockRequestsClick,
                 )
             }
-            if (state.displayRolesAndPermissionsSettings) {
+            if (openChannelRoles != null || state.displayRolesAndPermissionsSettings && !state.isChannel) {
                 TgProfileCardItem(
                     title = stringResource(R.string.screen_room_details_roles_and_permissions),
                     icon = CompoundIcons.Admin(),
-                    onClick = openAdminSettings,
+                    onClick = openChannelRoles ?: openAdminSettings,
                 )
             }
             if (state.canShowSecurityAndPrivacy) {

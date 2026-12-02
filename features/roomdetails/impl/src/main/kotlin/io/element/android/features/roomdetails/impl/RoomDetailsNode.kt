@@ -28,6 +28,7 @@ import im.vector.app.features.analytics.plan.MobileScreen
 import io.element.android.annotations.ContributesNode
 import io.element.android.features.leaveroom.api.LeaveRoomRenderer
 import io.element.android.libraries.androidutils.system.startSharePlainTextIntent
+import io.element.android.libraries.channelcomments.ChannelRoles
 import io.element.android.libraries.architecture.appyx.launchMolecule
 import io.element.android.libraries.architecture.callback
 import io.element.android.libraries.di.RoomScope
@@ -123,6 +124,10 @@ class RoomDetailsNode(
         val context = LocalContext.current
         val state by stateFlow.collectAsState()
         var showChannelSettings by remember { mutableStateOf(false) }
+        var showChannelMembers by remember { mutableStateOf(false) }
+        val myUserId = UserId(room.sessionId.value)
+        val myRole = ChannelRoles.role(room.info().roomPowerLevels?.powerLevelOf(myUserId) ?: 0L, myUserId in room.info().creators)
+        val showChannelRoles = state.isChannel && room is JoinedRoom && myRole != ChannelRoles.Role.Subscriber
 
         fun onShareRoom() {
             lifecycleScope.onShareRoom(context)
@@ -163,6 +168,7 @@ class RoomDetailsNode(
             invitePeople = callback::navigateToInviteMembers,
             openAvatarPreview = callback::navigateToAvatarPreview,
             openAdminSettings = callback::navigateToAdminSettings,
+            openChannelRoles = if (showChannelRoles) ({ showChannelMembers = true }) else null,
             onJoinCallClick = callback::navigateToRoomCall,
             onKnockRequestsClick = callback::navigateToKnockRequestsList,
             onSecurityAndPrivacyClick = callback::navigateToSecurityAndPrivacy,
@@ -194,14 +200,17 @@ class RoomDetailsNode(
                         callback.navigateToSecurityAndPrivacy()
                     }
                 } else null,
-                onRoles = if (state.displayRolesAndPermissionsSettings) {
+                onRoles = if (showChannelRoles) {
                     {
                         showChannelSettings = false
-                        callback.navigateToAdminSettings()
+                        showChannelMembers = true
                     }
                 } else null,
                 onClose = { showChannelSettings = false },
             )
+        }
+        if (showChannelMembers && room is JoinedRoom) {
+            ChannelMembersDialog(room, matrixClient) { showChannelMembers = false }
         }
     }
 
