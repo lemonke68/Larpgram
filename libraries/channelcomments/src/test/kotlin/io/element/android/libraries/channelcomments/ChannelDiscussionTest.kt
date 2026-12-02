@@ -133,6 +133,7 @@ class ChannelDiscussionTest {
         val discussionId = RoomId("!concurrent-discussion:example.org")
         val client = FakeMatrixClient(
             getAccountDataLambda = { Result.success(ChannelDiscussion.encodeLinkMap(mapOf(channel.roomId.value to discussionId.value))) },
+            getAccessTokenResult = { Result.failure(IllegalStateException("Offline test fixture")) },
         ).apply { givenGetRoomResult(discussionId, discussion) }
         coroutineScope {
             val one = async { ChannelPostMirror.mirrorLastPost(channel, client, emptySet(), matches = ChannelPostMirror::isMirrorableMessage) }
