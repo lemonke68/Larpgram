@@ -28,6 +28,8 @@ setupDependencyInjection()
 dependencies {
     implementation(projects.appconfig)
     implementation(projects.libraries.core)
+    implementation(projects.libraries.channelcomments)
+    implementation(libs.serialization.json)
     implementation(projects.libraries.architecture)
     implementation(projects.libraries.matrix.api)
     implementation(projects.libraries.musicplayer.api)

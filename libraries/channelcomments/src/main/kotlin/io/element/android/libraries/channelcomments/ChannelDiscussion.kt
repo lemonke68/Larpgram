@@ -10,6 +10,7 @@ package io.element.android.libraries.channelcomments
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.room.BaseRoom
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.timeline.MatrixTimelineItem
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -66,19 +69,13 @@ object ChannelDiscussion {
             ?.get(COMMENT_ID_FIELD)?.jsonPrimitive?.content
     }.getOrNull()
 
-    /**
-     * The linked discussion group of [room] if it is a channel that has one, else null. Looked up in
-     * per-user account data first, then backfilled from an existing channel post's content (custom
-     * room state is not SDK-readable) and cached back to account data. Shared by the composer,
-     * timeline and attachment-preview presenters.
-     */
+    /** Shared state takes precedence, including an explicit unlink. */
     suspend fun resolveDiscussionRoomId(room: JoinedRoom, matrixClient: MatrixClient): RoomId? {
+        readRoomState(matrixClient, room.roomId, DISCUSSION_STATE_TYPE).getOrNull()?.let { state ->
+            return roomIdFromState(state)
+        }
         linkMap(matrixClient.getAccountData(ACCOUNT_DATA_TYPE).getOrNull())[room.roomId.value]
             ?.let { return RoomId(it) }
-        sharedDiscussionRoomId(room.roomId, matrixClient)?.let {
-            cacheDiscussion(matrixClient, room.roomId, it)
-            return it
-        }
         val items = room.liveTimeline.timelineItems.first()
         for (item in items) {
             if (item !is MatrixTimelineItem.Event) continue
@@ -90,25 +87,31 @@ object ChannelDiscussion {
         return null
     }
 
-    /** Shared room state is visible to every channel member, including before the first post. */
-    private suspend fun sharedDiscussionRoomId(channelId: RoomId, client: MatrixClient): RoomId? = withContext(Dispatchers.IO) {
-        runCatchingExceptions {
-            val token = client.getAccessToken().getOrThrow()
-            val url = client.homeserverUrl.toHttpUrl().newBuilder()
-                .addPathSegments("_matrix/client/v3/rooms")
-                .addPathSegment(channelId.value)
-                .addPathSegment("state")
-                .addPathSegment(DISCUSSION_STATE_TYPE)
-                .addPathSegment("")
-                .build()
-            val request = Request.Builder().url(url).header("Authorization", "Bearer $token").build()
-            httpClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use null
-                val content = json.parseToJsonElement(response.body.string()).jsonObject
-                content["room"]?.jsonPrimitive?.content?.let(::RoomId)
+    fun roomIdFromState(content: JsonObject): RoomId? =
+        (content["room"] as? JsonPrimitive)?.takeIf { it.isString && it.content.startsWith("!") }
+            ?.content?.let(::RoomId)
+
+    fun isChannel(room: BaseRoom): Boolean = (room.info().roomPowerLevels?.values?.eventsDefault ?: 0L) > 0L
+
+    suspend fun readRoomState(client: MatrixClient, roomId: RoomId, type: String): Result<JsonObject?> =
+        withContext(Dispatchers.IO) {
+            runCatchingExceptions {
+                val token = client.getAccessToken().getOrThrow()
+                val url = client.homeserverUrl.toHttpUrl().newBuilder()
+                    .addPathSegments("_matrix/client/v3/rooms")
+                    .addPathSegment(roomId.value)
+                    .addPathSegment("state")
+                    .addPathSegment(type)
+                    .addPathSegment("")
+                    .build()
+                val request = Request.Builder().url(url).header("Authorization", "Bearer $token").build()
+                httpClient.newCall(request).execute().use { response ->
+                    if (response.code == 404) return@use null
+                    check(response.isSuccessful) { "Unable to load room state (${response.code})" }
+                    json.parseToJsonElement(response.body.string()).jsonObject
+                }
             }
-        }.getOrNull()
-    }
+        }
 
     private suspend fun cacheDiscussion(matrixClient: MatrixClient, channelId: RoomId, discussionId: RoomId) {
         val raw = matrixClient.getAccountData(ACCOUNT_DATA_TYPE).getOrElse { return }

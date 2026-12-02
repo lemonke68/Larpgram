@@ -22,6 +22,7 @@ dependencies {
     implementation(projects.libraries.core)
     implementation(projects.libraries.matrix.api)
     implementation(libs.serialization.json)
+    implementation(libs.kotlinx.collections.immutable)
 
     testCommonDependencies(libs)
     testImplementation(projects.libraries.matrix.test)

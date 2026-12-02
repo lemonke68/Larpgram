@@ -56,6 +56,38 @@ class ChannelDiscussionTest {
     }
 
     @Test
+    fun `explicit unlink wins over a cached discussion`() = runTest {
+        val room = FakeJoinedRoom()
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"room":null}"""))
+            val client = FakeMatrixClient(
+                homeserverUrl = server.url("/").toString(),
+                getAccountDataLambda = {
+                    Result.success(ChannelDiscussion.encodeLinkMap(mapOf(room.roomId.value to "!old:example.org")))
+                },
+                getAccessTokenResult = { Result.success("test-token") },
+            )
+            assertThat(ChannelDiscussion.resolveDiscussionRoomId(room, client)).isNull()
+        }
+    }
+
+    @Test
+    fun `selected policy compares unicode presentation and preserves custom identifiers`() {
+        val policy = ChannelReactionPolicy(
+            ChannelReactionPolicy.Mode.Selected,
+            listOf("❤️", "mxc://example.org/Custom"),
+        )
+        val decoded = ChannelReactionPolicy.decode(ChannelDiscussion.json.parseToJsonElement(policy.encode()).let {
+            it as kotlinx.serialization.json.JsonObject
+        })
+        assertThat(decoded.allows("❤")).isTrue()
+        assertThat(decoded.allows("mxc://example.org/Custom")).isTrue()
+        assertThat(decoded.allows("mxc://example.org/custom")).isFalse()
+        assertThat(decoded.allows("👍")).isFalse()
+        assertThat(decoded.copy(mode = ChannelReactionPolicy.Mode.Off).allows("❤️")).isFalse()
+    }
+
+    @Test
     fun `concurrent mirrors cannot claim the same post twice and failed claim can retry`() {
         val key = "test-session/channel/post"
         assertThat(ChannelPostMirror.claimPost(key)).isTrue()

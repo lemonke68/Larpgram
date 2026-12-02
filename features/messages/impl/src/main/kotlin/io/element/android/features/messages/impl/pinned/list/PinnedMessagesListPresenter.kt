@@ -49,7 +49,11 @@ import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.powerlevels.permissionsAsState
 import io.element.android.libraries.matrix.api.room.roomMembers
+import io.element.android.libraries.channelcomments.ChannelReactionPolicy
+import io.element.android.libraries.channelcomments.hasOwnReaction
+import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransactionId
+import kotlinx.coroutines.flow.first
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
@@ -68,6 +72,7 @@ import timber.log.Timber
 class PinnedMessagesListPresenter(
     @Assisted private val navigator: PinnedMessagesListNavigator,
     private val room: JoinedRoom,
+    private val matrixClient: MatrixClient,
     timelineItemsFactoryCreator: TimelineItemsFactory.Creator,
     private val timelineProvider: DefaultPinnedEventsTimelineProvider,
     private val timelineProtectionPresenter: Presenter<TimelineProtectionState>,
@@ -169,7 +174,10 @@ class PinnedMessagesListPresenter(
     private fun CoroutineScope.toggleReaction(emoji: String, eventOrTransactionId: EventOrTransactionId) {
         launch {
             timelineProvider.invokeOnTimeline {
-                toggleReaction(emoji, eventOrTransactionId)
+                val policy = ChannelReactionPolicy.load(room, matrixClient).getOrNull()
+                if (policy?.allows(emoji) == true || timelineItems.first().hasOwnReaction(room, eventOrTransactionId, emoji)) {
+                    toggleReaction(emoji, eventOrTransactionId)
+                }
             }
         }
     }

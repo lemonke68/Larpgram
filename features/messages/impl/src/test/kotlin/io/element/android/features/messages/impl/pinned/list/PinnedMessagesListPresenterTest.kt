@@ -396,6 +396,7 @@ class PinnedMessagesListPresenterTest {
         )
         timelineProvider.launchIn(backgroundScope)
         return PinnedMessagesListPresenter(
+            matrixClient = io.element.android.libraries.matrix.test.FakeMatrixClient(),
             navigator = navigator,
             room = room,
             timelineItemsFactoryCreator = aTimelineItemsFactoryCreator(),

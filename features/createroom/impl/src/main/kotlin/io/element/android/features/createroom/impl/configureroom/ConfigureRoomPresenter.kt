@@ -31,6 +31,8 @@ import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.architecture.runCatchingUpdatingState
 import io.element.android.libraries.channelcomments.ChannelDiscussion
+import io.element.android.libraries.channelcomments.ChannelReactionPolicy
+import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.core.mimetype.MimeTypes
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
@@ -327,6 +329,9 @@ class ConfigureRoomPresenter(
                 channel.use { room ->
                     val currentValues = room.powerLevels().getOrThrow()
                     room.updatePowerLevels(currentValues.copy(eventsDefault = CHANNEL_POST_POWER_LEVEL)).getOrThrow()
+                    runCatchingExceptions {
+                        ChannelReactionPolicy.enableSubscriberReactions(room, matrixClient)
+                    }.onFailure { Timber.w(it, "Could not enable channel subscriber reactions") }
                 }
                 // Create the linked discussion group (Telegram-style comments): a normal group
                 // where members can post; channel posts get mirrored here and replies are the

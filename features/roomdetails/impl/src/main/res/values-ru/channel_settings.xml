@@ -1,0 +1,16 @@
+<resources>
+    <string name="channel_settings">Настройки канала</string>
+    <string name="channel_edit_profile">Редактировать профиль канала</string>
+    <string name="channel_access">Доступ и приватность</string>
+    <string name="channel_roles">Роли и права</string>
+    <string name="channel_discussion">Обсуждение</string>
+    <string name="channel_discussion_unlinked">Группа обсуждения не подключена</string>
+    <string name="channel_discussion_create">Создать и подключить группу</string>
+    <string name="channel_discussion_unlink">Отключить обсуждение</string>
+    <string name="channel_default_discussion_name">%1$s · Обсуждение</string>
+    <string name="channel_reactions">Реакции</string>
+    <string name="channel_reactions_all">Все реакции</string>
+    <string name="channel_reactions_selected">Только выбранные</string>
+    <string name="channel_reactions_off">Реакции отключены</string>
+    <string name="channel_reactions_keys">Эмодзи или ссылки Matrix, через пробел</string>
+</resources>

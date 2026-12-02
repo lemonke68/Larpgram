@@ -49,6 +49,8 @@ import io.element.android.libraries.di.RoomScope
 import io.element.android.libraries.emoji.api.recentemojis.GetRecentEmojis
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
+import io.element.android.libraries.channelcomments.ChannelReactionPolicy
+import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.room.BaseRoom
 import io.element.android.libraries.matrix.api.timeline.Timeline
@@ -78,6 +80,7 @@ class DefaultActionListPresenter(
     private val timelineMode: Timeline.Mode,
     private val appPreferencesStore: AppPreferencesStore,
     private val room: BaseRoom,
+    private val matrixClient: MatrixClient,
     private val copyProtection: io.element.android.libraries.matrix.ui.protection.RoomCopyProtection,
     private val userSendFailureFactory: VerifiedUserSendFailureFactory,
     private val dateFormatter: DateFormatter,
@@ -154,7 +157,10 @@ class DefaultActionListPresenter(
         )
 
         val verifiedUserSendFailure = userSendFailureFactory.create(timelineItem.localSendState)
-        val displayEmojiReactions = usersEventPermissions.canSendReaction && timelineItem.content.canReact()
+        val policy = ChannelReactionPolicy.load(room, matrixClient).getOrNull()
+        val channelReactions = policy?.takeIf { it.mode == ChannelReactionPolicy.Mode.Selected }?.keys?.toImmutableList()
+        val displayEmojiReactions = usersEventPermissions.canSendReaction && timelineItem.content.canReact() &&
+            policy != null && policy.mode != ChannelReactionPolicy.Mode.Off && (channelReactions == null || channelReactions.isNotEmpty())
 
         if (actions.isNotEmpty() || displayEmojiReactions || verifiedUserSendFailure != VerifiedUserSendFailure.None) {
             val recentEmojis = getRecentEmojis().getOrNull()?.toImmutableList() ?: persistentListOf()
@@ -169,9 +175,10 @@ class DefaultActionListPresenter(
                 verifiedUserSendFailure = verifiedUserSendFailure,
                 actions = actions.filter { copyAllowed || !it.isContentExport() }.toImmutableList(),
                 // Merge suggested and recent emojis, removing duplicates and returning at most 100
-                recentEmojis = (suggestedEmojis + recentEmojis).distinct()
+                recentEmojis = channelReactions?.take(6)?.toImmutableList() ?: (suggestedEmojis + recentEmojis).distinct()
                     .take(100)
-                    .toImmutableList()
+                    .toImmutableList(),
+                channelReactions = channelReactions,
             )
         } else {
             target.value = ActionListState.Target.None

@@ -27,6 +27,7 @@ data class ActionListState(
             val sentTimeFull: String,
             val displayEmojiReactions: Boolean,
             val recentEmojis: ImmutableList<String>,
+            val channelReactions: ImmutableList<String>? = null,
             val verifiedUserSendFailure: VerifiedUserSendFailure,
             val actions: ImmutableList<TimelineItemAction>,
         ) : Target

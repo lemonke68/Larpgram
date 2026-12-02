@@ -12,10 +12,16 @@
 package io.element.android.features.messages.impl.actionlist
 
 import io.element.android.features.stickers.impl.StickerImage
+import coil3.compose.AsyncImage
+import io.element.android.libraries.matrixmedia.api.MediaRequestData
+import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.imagepacks.api.ImagePack
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -306,8 +312,13 @@ fun MessageActionsOverlay(
                         },
                     )
                     if (pickerTarget != null) {
-                        // Развёрнутый пикер эмодзи вместо плашки и меню: над сообщением, как в Telegram.
-                        EmojiPickerPanel(
+                        val allowed = target.channelReactions
+                        if (allowed != null) {
+                            ChannelReactionGrid(allowed) { key ->
+                                onEmojiReactionClick(key, pickerTarget.event)
+                                dismiss()
+                            }
+                        } else EmojiPickerPanel(
                             target = pickerTarget,
                             emojiKeyboardRenderer = emojiKeyboardRenderer,
                             onSelectEmoji = { emoji ->
@@ -441,14 +452,7 @@ private fun ReactionPill(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         recentEmojis.forEach { emoji ->
-            Text(
-                text = emoji,
-                style = ElementTheme.typography.fontHeadingMdRegular,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .clickable { onEmojiClick(emoji) }
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-            )
+            ChannelReactionIcon(emoji, onEmojiClick)
         }
         Icon(
             imageVector = CompoundIcons.ChevronDown(),
@@ -460,6 +464,27 @@ private fun ReactionPill(
                 .clickable(onClick = onCustomReactionClick)
                 .padding(8.dp),
         )
+    }
+}
+
+@Composable
+private fun ChannelReactionGrid(keys: List<String>, onSelect: (String) -> Unit) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(40.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp)
+            .clip(RoundedCornerShape(MENU_CORNER)).background(larpgramActionSheetColor()),
+    ) {
+        items(keys) { key -> ChannelReactionIcon(key, onSelect) }
+    }
+}
+
+@Composable
+private fun ChannelReactionIcon(key: String, onSelect: (String) -> Unit) {
+    val modifier = Modifier.clip(RoundedCornerShape(50)).clickable { onSelect(key) }.padding(6.dp)
+    if (key.startsWith("mxc://")) {
+        AsyncImage(model = MediaRequestData(MediaSource(key), MediaRequestData.Kind.Content), contentDescription = key, modifier = modifier.size(25.dp))
+    } else {
+        Text(text = key, style = ElementTheme.typography.fontHeadingMdRegular, modifier = modifier)
     }
 }
 

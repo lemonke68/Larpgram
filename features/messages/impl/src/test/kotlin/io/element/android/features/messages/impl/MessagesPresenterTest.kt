@@ -1640,6 +1640,7 @@ class MessagesPresenterTest {
         musicLibraryExporter: MusicLibraryExporter = MusicLibraryExporter { lambdaError() },
     ): MessagesPresenter {
         return MessagesPresenter(
+            matrixClient = io.element.android.libraries.matrix.test.FakeMatrixClient(),
         copyProtection = io.element.android.libraries.matrix.ui.protection.RoomCopyProtection(io.element.android.libraries.matrix.test.FakeMatrixClient()),
             navigator = navigator,
             room = joinedRoom,

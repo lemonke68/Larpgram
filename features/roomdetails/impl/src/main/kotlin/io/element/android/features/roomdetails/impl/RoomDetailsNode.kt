@@ -12,6 +12,9 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.lifecycleScope
@@ -28,9 +31,11 @@ import io.element.android.libraries.androidutils.system.startSharePlainTextInten
 import io.element.android.libraries.architecture.appyx.launchMolecule
 import io.element.android.libraries.architecture.callback
 import io.element.android.libraries.di.RoomScope
+import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.notification.CallIntent
 import io.element.android.libraries.matrix.api.room.BaseRoom
+import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.ui.presence.UserPresenceFetcher
 import io.element.android.libraries.matrix.ui.presence.rememberPresence
 import io.element.android.libraries.matrix.ui.saved.SavedMessages
@@ -50,6 +55,7 @@ class RoomDetailsNode(
     @Assisted plugins: List<Plugin>,
     presenterFactory: RoomDetailsPresenter.Factory,
     private val room: BaseRoom,
+    private val matrixClient: MatrixClient,
     private val copyProtection: io.element.android.libraries.matrix.ui.protection.RoomCopyProtection,
     private val analyticsService: AnalyticsService,
     private val leaveRoomRenderer: LeaveRoomRenderer,
@@ -116,6 +122,7 @@ class RoomDetailsNode(
     override fun View(modifier: Modifier) {
         val context = LocalContext.current
         val state by stateFlow.collectAsState()
+        var showChannelSettings by remember { mutableStateOf(false) }
 
         fun onShareRoom() {
             lifecycleScope.onShareRoom(context)
@@ -147,7 +154,9 @@ class RoomDetailsNode(
             presence = userPresenceFetcher.rememberPresence(dmUserId),
             modifier = modifier,
             goBack = ::navigateUp,
-            onEditClick = { onActionClick(RoomDetailsAction.Edit) },
+            onEditClick = {
+                if (state.isChannel && room is JoinedRoom) showChannelSettings = true else onActionClick(RoomDetailsAction.Edit)
+            },
             onShareRoom = ::onShareRoom,
             openRoomMemberList = callback::navigateToRoomMemberList,
             openRoomNotificationSettings = callback::navigateToRoomNotificationSettings,
@@ -170,6 +179,29 @@ class RoomDetailsNode(
                 )
             }
         )
+        }
+        if (showChannelSettings && room is JoinedRoom) {
+            ChannelSettingsDialog(
+                room = room,
+                client = matrixClient,
+                onEditProfile = {
+                    showChannelSettings = false
+                    callback.navigateToRoomDetailsEdit()
+                },
+                onAccess = if (state.canShowSecurityAndPrivacy) {
+                    {
+                        showChannelSettings = false
+                        callback.navigateToSecurityAndPrivacy()
+                    }
+                } else null,
+                onRoles = if (state.displayRolesAndPermissionsSettings) {
+                    {
+                        showChannelSettings = false
+                        callback.navigateToAdminSettings()
+                    }
+                } else null,
+                onClose = { showChannelSettings = false },
+            )
         }
     }
 

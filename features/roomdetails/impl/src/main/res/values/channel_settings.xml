@@ -1,0 +1,16 @@
+<resources>
+    <string name="channel_settings">Channel settings</string>
+    <string name="channel_edit_profile">Edit channel profile</string>
+    <string name="channel_access">Access and privacy</string>
+    <string name="channel_roles">Roles and permissions</string>
+    <string name="channel_discussion">Discussion</string>
+    <string name="channel_discussion_unlinked">No linked discussion group</string>
+    <string name="channel_discussion_create">Create and link a group</string>
+    <string name="channel_discussion_unlink">Disconnect discussion</string>
+    <string name="channel_default_discussion_name">%1$s · Discussion</string>
+    <string name="channel_reactions">Reactions</string>
+    <string name="channel_reactions_all">All reactions</string>
+    <string name="channel_reactions_selected">Selected reactions</string>
+    <string name="channel_reactions_off">No reactions</string>
+    <string name="channel_reactions_keys">Emoji or Matrix image links, separated by spaces</string>
+</resources>
